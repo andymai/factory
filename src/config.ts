@@ -118,6 +118,12 @@ function count(value: unknown, name: string, fallback?: number): number {
     : fail(`"${name}" must be a positive whole number.`);
 }
 
+function countFromZero(value: unknown, name: string): number {
+  return Number.isInteger(value) && Number(value) >= 0
+    ? Number(value)
+    : fail(`"${name}" must be a whole number of 0 or more.`);
+}
+
 function parseApp(value: unknown): AppIdentity {
   const app = object(value, '"app"', ['id', 'login', 'userId']);
   if (typeof app.login !== 'string' || !/^[\w-]+\[bot\]$/.test(app.login)) {
@@ -141,9 +147,14 @@ function parseLimits(value: unknown): ProjectConfig['limits'] {
   return {
     addedLines,
     turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS),
-    fixRounds: count(limits.fixRounds, 'limits.fixRounds', DEFAULT_FIX_ROUNDS),
+    fixRounds:
+      limits.fixRounds === undefined
+        ? DEFAULT_FIX_ROUNDS
+        : countFromZero(limits.fixRounds, 'limits.fixRounds'),
     reviewScore:
-      limits.reviewScore === undefined ? null : count(limits.reviewScore, 'limits.reviewScore'),
+      limits.reviewScore === undefined
+        ? null
+        : countFromZero(limits.reviewScore, 'limits.reviewScore'),
   };
 }
 

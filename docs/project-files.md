@@ -30,7 +30,7 @@ In a path, `*` stands for a part of one name, and `**/` for any folders. A folde
 
 The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls it yet, so its two limits change nothing today. A project at an older commit of the factory does not know them, and stops at them.
 
-- `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready.
+- `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault.
 - `reviewScore` is the lowest score of a review that needs no fix round. When you leave it out, the gate does not look at the review.
 
 ## Notes

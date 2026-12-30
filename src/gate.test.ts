@@ -61,6 +61,21 @@ describe('nextStep', () => {
     expect(step({ checks: [build, failedTwice], reviewScore: null })).toEqual(FIX_TEST);
   });
 
+  it('runs a check one more time also when it fails on the default branch', () => {
+    expect(step({ checks: [build, failedOnce], failingOnBase: ['Test'] })).toEqual({
+      step: 'rerun',
+      checks: ['Test'],
+    });
+  });
+
+  it('gives the first fault to a person when the project wants no fix round', () => {
+    const noRounds = { ...config, limits: { ...limits, fixRounds: 0 } };
+    expect(nextStep(aPull({ reviewScore: 3 }), noRounds)).toEqual({
+      step: 'person',
+      reasons: FIX_REVIEW.reasons,
+    });
+  });
+
   it('starts no fix round for a check that also fails on the default branch', () => {
     expect(step({ checks: [build, failedTwice], failingOnBase: ['Test'] })).toEqual({
       step: 'person',

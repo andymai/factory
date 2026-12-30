@@ -26,6 +26,11 @@ describe('parseConfig', () => {
     expect(parse({ limits }).limits).toEqual({ ...limits, fixRounds: 2, reviewScore: null });
   });
 
+  it('takes zero for the limits of the gate', () => {
+    const limits = { fixRounds: 0, reviewScore: 0 };
+    expect(parse({ limits }).limits).toMatchObject(limits);
+  });
+
   it('reads each setting of a project', () => {
     const settings = {
       node: '24',
@@ -52,6 +57,8 @@ describe('parseConfig', () => {
     ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
     ['a limit that is null', { limits: { turns: null } }, '"limits.turns" must be a positive'],
     ['a review limit as text', { limits: { reviewScore: '4' } }, '"limits.reviewScore" must be'],
+    ['a review limit below zero', { limits: { reviewScore: -1 } }, 'whole number of 0 or more'],
+    ['a part of a fix round', { limits: { fixRounds: 1.5 } }, 'whole number of 0 or more'],
     ['limits that are null', { limits: null }, '"limits" must be an object'],
     ['a version with a command', { node: '24; curl x' }, '"node" must be a version'],
     ['a version without quotes', { node: 20.1 }, '"node" must be a version in quotes'],
