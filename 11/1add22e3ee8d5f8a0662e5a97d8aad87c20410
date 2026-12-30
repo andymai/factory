@@ -1,0 +1,27 @@
+scripts/plan.ts
+  s_d24a3fa45459cf::t_5bb427fc93cfb2 26-27,59-61
+scripts/setup.test.ts
+  s_d24a3fa45459cf::t_5bb427fc93cfb2 30,38,49-50,92-97
+scripts/plan.test.ts
+  s_d24a3fa45459cf::t_5bb427fc93cfb2 11,14-20,47,53-60
+scripts/setup.ts
+  s_d24a3fa45459cf::t_5bb427fc93cfb2 72-74,79-83
+docs/project-files.md
+  s_d24a3fa45459cf::t_5bb427fc93cfb2 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "111add22e3ee8d5f8a0662e5a97d8aad87c20410",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
