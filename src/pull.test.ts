@@ -51,7 +51,12 @@ describe('composeBody', () => {
     ['a line', 'It works.\n\nCloses #42\n\n## Why', 'It works.\n\n\n## Why'],
     ['the first line', 'Closes #42.\n\n## Why', '## Why'],
     ['the last line', '## Why\n\nfixes: #42', '## Why'],
+    ['the line below a heading', '## Issue\nCloses #42\n## Why', '## Issue\n## Why'],
+    ['a line with the line end of Windows', 'It works.\r\n\r\nCloses #42\r\n', 'It works.'],
     ['an item of a list', '- Resolves #42\n- It works.', '- It works.'],
+    ['an item with a plus', '+ Closes #42\n+ It works.', '+ It works.'],
+    ['an item with a number', '1. It works.\n2. Closes #42', '1. It works.'],
+    ['a line below a code block', '```\nx\n```\n\nCloses #42', '```\nx\n```'],
     ['the start of a paragraph', 'Closes #42. It works.', 'It works.'],
     ['the start of an item', '- Closes #42. It works.', '- It works.'],
   ])('leaves out %s of the agent that closes the issue again', (_name, agentBody, rest) => {
@@ -65,6 +70,12 @@ describe('composeBody', () => {
     'Closes #7',
     'This closes #42 for one of two browsers.',
     'Closes #42 only for new files.',
+    'Closes #42\nonly for new files.',
+    'For new files, this change\ncloses #42.',
+    'For new files, this change\ncloses #42. It works.',
+    '- Closes #42\n  - only for new files',
+    'An example:\n\n```md\n\nCloses #42\n\n```',
+    '~~~~\n~~~\n\nCloses #42\n\n~~~~',
   ])('keeps the text %j', (agentBody) => {
     expect(composeBody(agentBody, 42, 'https://run')).toContain(`\n\n${agentBody}\n`);
   });

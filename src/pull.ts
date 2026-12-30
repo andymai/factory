@@ -26,13 +26,38 @@ export function chooseTitle(issueTitle: string, agentTitle: string | null): stri
   return isAllowed ? agentTitle : issueTitle;
 }
 
-/** Leaves out each line and each first sentence that only closes the issue. */
+const LIST_ITEM = String.raw`(?:[-*+]|\d+[.)])[ \t]+`;
+const HEADING_OR_EMPTY = /^(?:#{1,6}[ \t]|\s*$)/;
+const NEXT_BLOCK = new RegExp(String.raw`^(?:#{1,6}[ \t]|\s*$|${LIST_ITEM})`);
+const CODE_FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})/;
+
+/**
+ * Leaves out each sentence that only closes the issue. A second one does no
+ * harm, but a lost half of a wrapped sentence does, so an unclear line stays.
+ */
 function withoutCloses(body: string, issue: number): string {
-  const start = String.raw`^([ \t]*(?:[-*][ \t]+)?)`;
-  const closes = String.raw`(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#${issue}`;
-  return body
-    .replace(new RegExp(String.raw`${start}${closes}\.?[ \t]*(?:\n|$)`, 'gim'), '')
-    .replace(new RegExp(String.raw`${start}${closes}\.[ \t]+`, 'gim'), '$1');
+  const closes = new RegExp(
+    String.raw`^(${LIST_ITEM})?(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#${issue}(\.)?(?:\s+|$)`,
+    'i'
+  );
+  let fence: string | undefined;
+  const lines = body.split('\n');
+  const kept = lines.flatMap((line, at) => {
+    if (fence !== undefined) {
+      if (new RegExp(String.raw`^\s*${fence}+\s*$`).test(line)) fence = undefined;
+      return [line];
+    }
+    fence = CODE_FENCE.exec(line)?.[1];
+    const match = closes.exec(line);
+    if (match === null) return [line];
+    const [found, item, stop] = match;
+    const rest = line.slice(found.length);
+    const isStart = item !== undefined || HEADING_OR_EMPTY.test(lines[at - 1] ?? '');
+    const isEnd = stop !== undefined || (rest === '' && NEXT_BLOCK.test(lines[at + 1] ?? ''));
+    if (!isStart || !isEnd) return [line];
+    return rest === '' ? [] : [`${item ?? ''}${rest}`];
+  });
+  return kept.join('\n');
 }
 
 /**
