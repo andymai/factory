@@ -1,20 +1,25 @@
 const CONVENTIONAL =
-  /^(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: .+$/;
+  /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?<capital>[A-Z])?.+$/;
 
-/** The usual rules for a conventional commit refuse `fix: Repair it`, but take `fix: API is slow`. */
-const withoutCapital = (title: string): string =>
-  title.replace(/(?<=^[^:]+: )[A-Z](?=[a-z])/, (letter) => letter.toLowerCase());
+/** GitHub accepts no longer title. */
+const MAX_TITLE = 256;
+
+const parse = (title: string | null) =>
+  title === null || title.length > MAX_TITLE ? undefined : CONVENTIONAL.exec(title)?.groups;
 
 /**
- * A project can make its next version number from the title. Only a person can
- * announce a breaking change, so the factory does not take one from the agent.
+ * Many projects make their next version number from the type in the title, and
+ * accept no capital letter after it. The agent can put a title into this form,
+ * but the type of a person stays, and only a person announces a breaking change.
  */
 export function chooseTitle(issueTitle: string, agentTitle: string | null): string {
-  if (CONVENTIONAL.test(issueTitle)) return withoutCapital(issueTitle);
-  const match = agentTitle === null ? null : CONVENTIONAL.exec(agentTitle);
-  return match === null || match.groups?.breaking !== undefined
-    ? issueTitle
-    : withoutCapital(match[0]);
+  const issue = parse(issueTitle);
+  if (issue !== undefined && issue.capital === undefined) return issueTitle;
+  const agent = parse(agentTitle);
+  if (agentTitle === null || agent === undefined || agent.capital !== undefined) return issueTitle;
+  const isAllowed =
+    issue === undefined ? agent.breaking === undefined : agent.start === issue.start;
+  return isAllowed ? agentTitle : issueTitle;
 }
 
 /**
