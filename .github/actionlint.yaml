@@ -1,0 +1,8 @@
+# actionlint 1.7.12 does not know these keys. GitHub documents them:
+# https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idcache-mode
+# https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#job-context
+paths:
+  .github/workflows/worker.yml:
+    ignore:
+      - 'unexpected key "cache-mode" for "job" section'
+      - 'property "workflow_(repository|sha)" is not defined in object type'

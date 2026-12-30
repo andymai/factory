@@ -21,6 +21,7 @@ export interface Job {
   readonly if?: string;
   readonly uses?: string;
   readonly permissions?: Permissions;
+  readonly 'cache-mode'?: string;
   readonly 'timeout-minutes'?: number;
   readonly steps?: readonly Step[];
 }
