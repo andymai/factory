@@ -190,14 +190,16 @@ describe('publish', () => {
 
   it('says how to open the pull request by hand when the token of the person fails', async () => {
     const tokenFault = '`FACTORY_PR_TOKEN` is missing';
-    const { pulls, labels, comment, isPushed, notes } = await run({ tokenFault });
+    const issue = { title: 'fix(api): a "thing"' };
+    const { pulls, labels, comment, isPushed, notes } = await run({ tokenFault, issue });
     expect({ pulls, isPushed }).toEqual({ pulls: [], isPushed: true });
     expect(labels).toEqual(['factory:failed']);
     expect(comment).toContain(tokenFault);
     expect(comment).toContain(`(https://github.com/o/r/tree/${BRANCH})`);
     expect(comment).toContain(
-      `(https://github.com/o/r/compare/main...${BRANCH}?expand=1&body=Closes%20%235)`
+      `(https://github.com/o/r/compare/main...${BRANCH}?expand=1&title=fix%28api%29%3A+a+%22thing%22&body=Closes+%235)`
     );
+    expect(comment).toContain('If the token is missing, expired or wrong, set the secret');
     expect(comment).toContain('\n> Part 1 is the store.');
     expect(notes).toContain(`The factory opened no pull request, because ${tokenFault}.`);
   });

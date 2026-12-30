@@ -265,6 +265,16 @@ describe('openPull', () => {
     expect(calls().at(-1)).toBe(`${token} ${REQUEST}`);
   });
 
+  it.each([
+    [null, 'is missing'],
+    ['github_pat_old', 'could not open the pull request'],
+  ])('gives the reason for the token %j when GitHub does not answer', (token, tokenFault) => {
+    const { github } = withGh(token, '; exit 1');
+    expect(github.openPull(PULL, true)).toEqual({
+      tokenFault: expect.stringContaining(tokenFault),
+    });
+  });
+
   it.each([null, 'ghp_wide'])('finds an open pull request with the token %j', (token) => {
     expect(withGh(token, '7').github.openPull(PULL, true)).toBe(7);
   });

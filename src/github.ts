@@ -7,6 +7,8 @@ import { refuseToken } from './pull.ts';
 const WORKER_FILE = 'factory.yml';
 const WORKER_BRANCH = 'factory/runner';
 
+const NOT_OPENED = '`FACTORY_PR_TOKEN` could not open the pull request';
+
 export interface NewPull {
   readonly title: string;
   readonly body: string;
@@ -135,6 +137,24 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     }
   };
 
+  /** Tries two times, because no request of the App follows that could find a late pull request. */
+  const openAsPerson = (pull: NewPull): number | { readonly tokenFault: string } => {
+    const fault = refuseToken(personalToken);
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        // Without a token that works, a person can still have opened it by hand before a second run.
+        const number =
+          personalToken !== null && fault === null
+            ? tryCreate(pull, personalToken)
+            : findOpen(pull);
+        if (number !== null) return number;
+      } catch {
+        note('GitHub did not say if the pull request is open.');
+      }
+    }
+    return { tokenFault: fault ?? NOT_OPENED };
+  };
+
   return {
     readIssue: (number) => {
       const issue = JSON.parse(api([`repos/${repo}/issues/${number}`])) as RestIssue;
@@ -201,22 +221,13 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
     },
     openPull: (pull, personAsAuthor) => {
-      let tokenFault = refuseToken(personalToken);
-      if (personalToken !== null && tokenFault === null) {
-        // Without the App as the second try, one lost answer must not end the run.
-        const tries = personAsAuthor ? 2 : 1;
-        for (let attempt = 1; attempt <= tries; attempt++) {
-          const number = tryCreate(pull, personalToken);
-          if (number !== null) return number;
-        }
-        tokenFault =
-          '`FACTORY_PR_TOKEN` could not open the pull request, for example because it is expired or wrong';
+      if (personAsAuthor) return openAsPerson(pull);
+      if (personalToken !== null) {
+        const fault = refuseToken(personalToken);
+        const number = fault === null ? tryCreate(pull, personalToken) : null;
+        if (number !== null) return number;
+        note(`${fault ?? NOT_OPENED}, so the App is the author.`);
       }
-      if (personAsAuthor && tokenFault !== null) {
-        // A person can start the publish job again after they opened the pull request.
-        return findOpen(pull) ?? { tokenFault };
-      }
-      if (personalToken !== null) note(`${tokenFault}, so the App is the author.`);
       const number = tryCreate(pull);
       if (number === null) throw new Error('GitHub did not open the pull request.');
       return number;

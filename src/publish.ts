@@ -98,10 +98,12 @@ async function openPull(
   const opened = github.openPull({ title, body, head: branch, base }, config.personAsAuthor);
   if (typeof opened === 'number') return { status: 'pr_opened', pr: opened };
   services.note(`The factory opened no pull request, because ${opened.tokenFault}.`);
-  const page = `${run.repoUrl}/compare/${base}...${branch}?expand=1&body=Closes%20%23${issue.number}`;
+  // This also encodes a bracket, which could end the Markdown link.
+  const fields = new URLSearchParams({ expand: '1', title, body: `Closes #${issue.number}` });
+  const page = `${run.repoUrl}/compare/${base}...${branch}?${fields}`;
   return {
     status: 'failed',
-    reason: `The work is ready, but this project needs a person as the author of the pull request, and ${opened.tokenFault}. ${place} [Open the pull request by hand](${page}). For the next task, set the secret to a fine-grained token that can write the pull requests of this repository.`,
+    reason: `The work is ready, but this project needs a person as the author. ${opened.tokenFault}. ${place} [Open the pull request by hand](${page}). If the token is missing, expired or wrong, set the secret to a fine-grained token that can write the pull requests of this repository.`,
     agentText: agentBody,
   };
 }
