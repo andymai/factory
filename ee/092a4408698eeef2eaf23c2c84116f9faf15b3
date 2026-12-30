@@ -1,0 +1,29 @@
+scripts/setup.test.ts
+  s_d24a3fa45459cf::t_6007ae19f50311 20,44-45,51-52,56,61,67,69-70,73-77,149-157,191-201
+  s_d24a3fa45459cf::t_fb91777b240fb0 65-66
+  s_d24a3fa45459cf::t_9e4b476b21021d 202
+docs/project-files.md
+  s_d24a3fa45459cf::t_ecc8d52a0663dd 24,60
+scripts/setup.ts
+  s_d24a3fa45459cf::t_fb91777b240fb0 175,178-180
+  s_d24a3fa45459cf::t_ecc8d52a0663dd 12,112-114,130,132,134-135,137-138,169-174,176-177,195,197
+  s_d24a3fa45459cf::t_cd2316b8d76929 181-182
+scripts/plan.ts
+  s_d24a3fa45459cf::t_ecc8d52a0663dd 22-34,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee092a4408698eeef2eaf23c2c84116f9faf15b3",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
