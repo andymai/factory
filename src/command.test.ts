@@ -8,6 +8,11 @@ describe('run', () => {
     expect(run('echo', ['a'])).toBe('a\n');
   });
 
+  it('gives the program its input, and an empty one without it', () => {
+    expect(run('cat', [], { input: TEXT })).toBe(TEXT);
+    expect(run('cat', [])).toBe('');
+  });
+
   it.each([
     ['fails', 'false', [TEXT], 'false failed with status 1.'],
     ['is stopped', 'sh', ['-c', 'kill $$', TEXT], 'sh failed with SIGTERM.'],

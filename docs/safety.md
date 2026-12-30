@@ -42,6 +42,7 @@ A run can also start with the number of a pull request. This works only on a pub
 | A file name or an error does not show words of the agent as words of the App                                                                   | [`refusal.test.ts`](../src/refusal.test.ts), [`command.test.ts`](../src/command.test.ts) |
 | A change that one commit makes and the next one takes back still counts                                                                        | [`git.test.ts`](../src/git.test.ts)                                                      |
 | With `personAsAuthor`, the App never opens a pull request, and the reason does not show the token                                              | [`github.test.ts`](../src/github.test.ts)                                                |
+| The setup command gives the value of a secret to GitHub only through the standard input                                                        | [`setup.test.ts`](../scripts/setup.test.ts)                                              |
 | The worker runs only on the branch whose cache `main` never restores                                                                           | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
 
 ## The limits
