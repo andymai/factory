@@ -52,7 +52,7 @@ describe('openGit', () => {
     expect(commitMessages('main', 'work')).toBe('test: a commit\n\n');
   });
 
-  it('pushes the commit of the branch, also when a tag has the same name', () => {
+  it('pushes the last commit, also when a tag has the name of the branch', () => {
     const origin = aRepo(['a.ts']);
     const [work, clean] = [join(aFolder(), 'work'), join(aFolder(), 'clean')];
     for (const clone of [work, clean]) git(origin, 'clone', '--quiet', origin, clone);
@@ -63,10 +63,10 @@ describe('openGit', () => {
     const commit = git(work, 'rev-parse', 'HEAD').trim();
     const bundle = join(work, 'work.bundle');
     const refs = [`refs/heads/${BRANCH}`, `refs/tags/${BRANCH}`];
-    git(work, 'bundle', 'create', '--quiet', bundle, '^main', ...refs);
+    git(work, 'bundle', 'create', '--quiet', bundle, '^main', 'HEAD', ...refs);
 
     const { fetchBundle, push } = openGit(clean);
-    expect(fetchBundle(bundle, BRANCH)).toBe(commit);
+    expect(fetchBundle(bundle)).toBe(commit);
     push(commit, BRANCH);
     expect(git(origin, 'for-each-ref', '--format=%(objectname) %(refname)', ...refs)).toBe(
       `${commit} refs/heads/${BRANCH}\n`
