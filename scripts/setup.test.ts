@@ -17,6 +17,7 @@ echo "gh $*" >> "$folder/log"
 case "$*" in
   'secret set '*) cat > "$folder/in-$3"; exit "$GH_STATUS" ;;
   *'--input -') name="$(basename "$4")"; cat > "$folder/in-$name"
+    [ "$name" != "$LOST" ] || { mv "$folder/graphql-after" "$folder/graphql"; exit 1; }
     [ "$name" != "$REFUSED" ] || exit 1
     echo "{\\"sha\\":\\"new-$name\\",\\"html_url\\":\\"https://pull\\"}" ;;
   'api -X DELETE '*) exit "\${DELETE_STATUS:-0}" ;;
@@ -40,27 +41,40 @@ interface Project {
   readonly enabled?: string;
   /** The link of an open pull request with the files. */
   readonly pull?: string;
+  /** Who can go around the ruleset. Undefined when GitHub does not tell it. */
+  readonly bypass?: readonly object[] | undefined;
 }
 const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
 const COMPLETE: Project = { files: true, rest: true };
 
+const withPull = (url: string) => ({ associatedPullRequests: { nodes: [{ url }] } });
+
 function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const folder = aFolder();
   const { files, rest, admin = true, enabled = 'true', pull } = project;
+  const { bypass } = { bypass: RULESET.bypass_actors, ...project };
   const file = files ? { oid: '1' } : null;
   const repository = {
     viewerCanAdminister: admin,
     defaultBranchRef: { name: 'trunk', target: { oid: 'abc', tree: { oid: 'def' } } },
-    setup: pull ? { associatedPullRequests: { nodes: [{ url: pull }] } } : null,
+    setup: pull ? withPull(pull) : null,
     runner: rest ? { name: 'factory/runner' } : null,
     ...Object.fromEntries(FILES.map((_, index) => [`file${index}`, file])),
   };
+  const answerWith = (branch: object | null) => ({
+    data: { viewer: { login: 'ann' }, repository: { ...repository, setup: branch } },
+  });
   const answers = {
-    graphql: { data: { viewer: { login: 'ann' }, repository } },
+    graphql: answerWith(repository.setup),
+    'graphql-after': answerWith(withPull('https://opened')),
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
     variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: enabled }] : [] },
-    'factory%2Frunner': rest ? RULESET.rules : RULESET.rules.slice(1),
+    'factory%2Frunner': (rest ? RULESET.rules : RULESET.rules.slice(1)).map(({ type }) => ({
+      type,
+      ruleset_id: 5,
+    })),
+    5: { bypass_actors: bypass },
   };
   for (const [name, answer] of Object.entries(answers)) {
     writeFileSync(join(folder, name), JSON.stringify(answer));
@@ -132,6 +146,15 @@ describe('setup', () => {
     expect(changes.at(-1)).toBe('gh api -X DELETE repos/o/r/git/refs/heads/factory/setup');
   });
 
+  it('keeps the pull request when only the answer of GitHub gets lost', () => {
+    const { status, output, changes } = setup(NEW, [], { ...VARIABLES, LOST: 'pulls' });
+    expect(output).toContain('https://opened');
+    expect({ status, deletes: changes.join().includes('DELETE') }).toEqual({
+      status: 0,
+      deletes: false,
+    });
+  });
+
   it('keeps a branch that it did not make', () => {
     const { status, changes } = setup(NEW, [], { ...VARIABLES, REFUSED: 'refs' });
     expect(status).toBe(1);
@@ -163,6 +186,18 @@ describe('setup', () => {
     const { status, output, changes } = setup(COMPLETE, [], {});
     expect(output).toBe('The project is complete.\nNothing changed.\n');
     expect({ status, changes }).toEqual({ status: 0, changes: [] });
+  });
+
+  it.each([
+    ['a team', [...RULESET.bypass_actors, { actor_id: 1, actor_type: 'Team' }], true],
+    ['each person who can write', [{ actor_id: 4, actor_type: 'RepositoryRole' }], true],
+    ['a person that GitHub does not name', undefined, true],
+    ['only an owner', [{ actor_id: 1, actor_type: 'OrganizationAdmin' }], false],
+    ['nobody', [], false],
+  ])('looks at a ruleset that %s can go around', (_name, bypass, isAdded) => {
+    const { status, input } = setup({ ...COMPLETE, bypass });
+    expect(status).toBe(0);
+    expect(input('rulesets') !== '').toBe(isAdded);
   });
 
   it('changes nothing when the variable is there without a value', () => {
