@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { aConfig, anIssue } from '../test/fixtures.ts';
 import { readWorkflow } from '../test/workflows.ts';
+import type { OpenPull, WorkerRun } from './github.ts';
 import {
+  countToday,
   dispatch,
   finishedIssue,
   planQueue,
@@ -18,9 +20,31 @@ const queued = (...numbers: number[]) =>
   numbers.map((number) => anIssue({ number, labels: ['factory:queued'] }));
 const labeled = (number: number, minutesAgo = 0) => ({ number, since: NOW - minutesAgo * 60_000 });
 
-function plan(state: Partial<QueueState>, workers = 1) {
-  const empty = { queued: [], running: [], activeRuns: [], failingChecks: [] };
-  const settings = { ...config, limits: { ...limits, workers } };
+const withPriority = (number: number, level: string) =>
+  anIssue({ number, labels: ['factory:queued', `priority:${level}`] });
+const aRun = (issue: number | null, isActive = false, createdAt = NOW): WorkerRun => ({
+  issue,
+  isActive,
+  createdAt,
+});
+const aPull = (minutesAgo: number, fields: Partial<OpenPull> = {}): OpenPull => ({
+  ...anIssue({ number: 20, isPullRequest: true }),
+  branch: 'factory/issue-4-1-1',
+  isFork: false,
+  openedAt: NOW - minutesAgo * 60_000,
+  ...fields,
+});
+
+function plan(state: Partial<QueueState>, workers = 1, runsPerDay: number | null = null) {
+  const empty = {
+    queued: [],
+    running: [],
+    activeRuns: [],
+    runsToday: 0,
+    openPulls: [],
+    failingChecks: [],
+  };
+  const settings = { ...config, limits: { ...limits, workers, runsPerDay } };
   const { start, ...others } = planQueue({ ...empty, ...state }, settings, NOW);
   return { ...others, start: start.map(({ number }) => number) };
 }
@@ -29,6 +53,60 @@ describe('planQueue', () => {
   it('starts the oldest issues first, up to the limit', () => {
     expect(plan({ queued: queued(10, 9, 30) }).start).toEqual([9]);
     expect(plan({ queued: queued(10, 9, 30) }, 2).start).toEqual([9, 10]);
+  });
+
+  it('starts the issue with the highest priority first, and then the oldest one', () => {
+    const issues = [
+      withPriority(1, 'low'),
+      ...queued(2),
+      withPriority(4, 'high'),
+      withPriority(3, 'high'),
+    ];
+    expect(plan({ queued: issues }, 9).start).toEqual([3, 4, 2, 1]);
+  });
+
+  it('stops at the daily limit, and says so', () => {
+    expect(plan({ queued: queued(1, 2, 3), runsToday: 3 }, 9, 5).start).toEqual([1, 2]);
+    expect(plan({ queued: queued(1), runsToday: 6 }, 9, 5)).toMatchObject({
+      start: [],
+      notes: ['No run starts, because this UTC day has 6 runs, and the limit is 5.'],
+    });
+    expect(plan({ queued: queued(1), runsToday: 99 }).start).toEqual([1]);
+  });
+
+  it('keeps one worker free for a pull request that is open for more than 1 hour', () => {
+    const state = { queued: queued(1, 2, 3), openPulls: [aPull(61)] };
+    expect(plan(state, 1).start).toEqual([]);
+    expect(plan(state, 3)).toMatchObject({
+      start: [1, 2],
+      notes: ['One worker stays free for a fix round. Open for more than 1 hour: #20.'],
+    });
+    expect(plan({ ...state, openPulls: [aPull(60)] }, 3)).toMatchObject({
+      start: [1, 2, 3],
+      notes: [],
+    });
+    // The fix round has its worker now.
+    expect(plan({ ...state, activeRuns: [20] }, 3).start).toEqual([1, 2]);
+  });
+
+  it('starts nothing when a pull request is open for more than 2 hours', () => {
+    const openPulls = [aPull(121), aPull(500, { number: 21 }), aPull(90, { number: 22 })];
+    expect(plan({ queued: queued(1), openPulls }, 9)).toMatchObject({
+      start: [],
+      notes: ['No new issue starts. Open for more than 2 hours: #20, #21.'],
+    });
+    expect(plan({ queued: queued(1), openPulls: [aPull(120)] }, 9).start).toEqual([1]);
+  });
+
+  it.each<[string, Partial<OpenPull>]>([
+    ['a person has now', { assignees: ['ann'] }],
+    ['has a hold label', { labels: ['needs-design'] }],
+    ['a stranger opened from a fork', { isFork: true }],
+    ['is not by a trusted author', { author: 'stranger' }],
+    ['is not of the factory', { branch: 'mine' }],
+  ])('does not count a pull request that %s', (_name, fields) => {
+    const openPulls = [aPull(999, fields)];
+    expect(plan({ queued: queued(1), openPulls })).toMatchObject({ start: [1], notes: [] });
   });
 
   it.each<[string, number, Partial<QueueState>, number[]]>([
@@ -93,19 +171,42 @@ describe('planQueue', () => {
   });
 });
 
+describe('countToday', () => {
+  const midnight = Date.parse('2026-01-02T00:00:00Z');
+
+  it('counts the runs since midnight UTC', () => {
+    const runs = [aRun(1), aRun(null, false, midnight), aRun(2, false, midnight - 1)];
+    expect(countToday([], runs, NOW)).toBe(2);
+  });
+
+  it('counts a run that GitHub does not show yet', () => {
+    const old = aRun(3, false, midnight + 1);
+    expect(countToday([labeled(3), labeled(4)], [old, aRun(4)], NOW)).toBe(3);
+    expect(countToday([{ number: 3, since: midnight - 1 }], [], NOW)).toBe(0);
+    // The title of a run can miss the number, and the run still counts one time.
+    expect(countToday([labeled(3)], [aRun(null)], NOW)).toBe(1);
+    // It is the run of one issue only, and never of an issue that got its label later.
+    expect(countToday([labeled(3), labeled(4)], [aRun(null)], NOW)).toBe(2);
+    const runs = [aRun(null, false, labeled(0, 4).since), aRun(null, false, labeled(0, 3).since)];
+    expect(countToday([labeled(3, 5), labeled(4, 2)], runs, NOW)).toBe(3);
+  });
+});
+
 /** Dispatches with one issue that lost its run, and logs each call that changes something. */
 function dispatchWith(
   github: Partial<QueueServices['github']> = {},
-  finished: number | null = null
+  finished: number | null = null,
+  settings = config
 ) {
   const lost = anIssue({ number: 3, labels: ['factory:running'] });
   const calls: string[] = [];
   const run = () =>
-    dispatch('main', config, {
+    dispatch('main', settings, {
       github: {
         listIssues: (label) => (label === 'factory:queued' ? queued(5) : [lost]),
         labeledAt: () => labeled(3, WORKER_MINUTES + 1).since,
-        activeRuns: () => [],
+        workerRuns: () => [],
+        openPulls: () => [],
         failingChecks: () => [],
         startWorker: (issue) => void calls.push(`start #${issue}`),
         addLabel: (issue, label) => void calls.push(`#${issue} gets ${label}`),
@@ -144,7 +245,7 @@ describe('finishedIssue', () => {
 
 /** GitHub shows the run of issue 4 and its label for some seconds after the result. */
 const ENDING: Partial<QueueServices['github']> = {
-  activeRuns: () => [4],
+  workerRuns: () => [aRun(4, true)],
   listIssues: (label) =>
     label === 'factory:queued' ? queued(5) : [anIssue({ number: 4, labels: [label] })],
   labeledAt: () => NOW,
@@ -169,9 +270,20 @@ describe('dispatch', () => {
     const after = dispatchWith(ENDING, 4);
     after.run();
     expect(after.calls).toContain('start #5');
-    const other = dispatchWith({ ...ENDING, activeRuns: () => [4, null] }, 4);
+    const runs = [4, null].map((issue) => aRun(issue, true));
+    const other = dispatchWith({ ...ENDING, workerRuns: () => runs }, 4);
     other.run();
     expect(other.calls).not.toContain('start #5');
+  });
+
+  it('starts nothing at the daily limit, or while an old pull request is open', () => {
+    const limited = { ...config, limits: { ...limits, runsPerDay: 1 } };
+    const full = dispatchWith({ workerRuns: () => [aRun(8)] }, null, limited);
+    full.run();
+    expect(full.calls).toEqual(['#3 loses factory:running']);
+    const waiting = dispatchWith({ openPulls: () => [aPull(121)] });
+    waiting.run();
+    expect(waiting.calls).toEqual(['#3 loses factory:running']);
   });
 
   it('keeps an issue in the queue when its run does not start', () => {

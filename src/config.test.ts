@@ -4,7 +4,7 @@ import { MAX_ADDED_LINES, parseConfig } from './config.ts';
 const APP = { id: 1, login: 'builder[bot]', userId: 2 };
 const MINIMAL = { maintainers: ['ann'], app: APP };
 /** The defaults of the limits that an older config does not have. */
-const NEW_LIMITS = { workers: 1, fixRounds: 2, reviewScore: null };
+const NEW_LIMITS = { workers: 1, runsPerDay: null, fixRounds: 2, reviewScore: null };
 const parse = (extra: object) => parseConfig(JSON.stringify({ ...MINIMAL, ...extra }));
 
 describe('parseConfig', () => {
@@ -47,7 +47,14 @@ describe('parseConfig', () => {
       refusedText: ['[deploy]'],
       holdLabels: ['needs-design'],
       personAsAuthor: true,
-      limits: { addedLines: 200, turns: 50, workers: 3, fixRounds: 1, reviewScore: 4 },
+      limits: {
+        addedLines: 200,
+        turns: 50,
+        workers: 3,
+        runsPerDay: 100,
+        fixRounds: 1,
+        reviewScore: 4,
+      },
     };
     expect(parse(settings)).toEqual({ ...MINIMAL, ...settings });
   });
@@ -66,6 +73,8 @@ describe('parseConfig', () => {
     ['a limit above the maximum', { limits: { addedLines: 401 } }, 'can be 400 at most'],
     ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
     ['no workers', { limits: { workers: 0 } }, '"limits.workers" must be a positive'],
+    ['a day without runs', { limits: { runsPerDay: 0 } }, '"limits.runsPerDay" must be a positive'],
+    ['more runs than the queue can count', { limits: { runsPerDay: 101 } }, 'can be 100 at most'],
     ['a limit that is null', { limits: { turns: null } }, '"limits.turns" must be a positive'],
     ['a review limit as text', { limits: { reviewScore: '4' } }, '"limits.reviewScore" must be'],
     ['a review limit below zero', { limits: { reviewScore: -1 } }, 'whole number of 0 or more'],

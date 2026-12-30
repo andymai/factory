@@ -1,7 +1,7 @@
 import { buildBrief } from './brief.ts';
 import type { ProjectConfig } from './config.ts';
 import { holdReason, isTrusted, issueOfBranch, normalizeLogin } from './issue.ts';
-import type { Comment, Issue } from './issue.ts';
+import type { Comment, Issue, IssueState } from './issue.ts';
 import { endOfLog } from './text.ts';
 
 /** A comment on a line of the change, or an answer to one. */
@@ -40,7 +40,7 @@ export interface PullDetails {
 
 /** Completes a sentence that starts with the pull request: why the worker must not start on it. */
 export function refuseFix(
-  pull: Issue,
+  pull: IssueState,
   { branch, isFork }: Pick<PullDetails, 'branch' | 'isFork'>,
   config: ProjectConfig
 ): string | null {
