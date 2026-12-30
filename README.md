@@ -95,7 +95,7 @@ The agent runs code that it wrote, and it reads text from a public site. The fac
 | Queue   | Only the code of the factory                  | Start workflows, and write issues. They cannot change the code.                                                 |
 | Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                   |
 
-From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request, it also gets the reviews of the accounts that the config names. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.
+From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request, it also gets the reviews of the accounts that the config names, and the logs of the required checks that failed. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.
 
 ## Design
 
@@ -122,7 +122,7 @@ By design, Factory does not:
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
 | Queue: a label on an issue starts the worker                  | Ready in this repo. The template does not have it. Next: [issue 8](https://github.com/andymai/factory/issues/8)                                                                                                  |
-| Fix rounds: the agent corrects what a review or a check finds | The [brief](src/fix.ts) has the comments. Next: the logs of failed checks in [issue 9](https://github.com/andymai/factory/issues/9), and the push in [issue 10](https://github.com/andymai/factory/issues/10)    |
+| Fix rounds: the agent corrects what a review or a check finds | The [brief](src/fix.ts) has the comments and the failed checks. Next: the push in [issue 10](https://github.com/andymai/factory/issues/10)                                                                       |
 | Gate: it decides what each pull request needs next            | The [rules](src/gate.ts) are ready, and nothing calls them yet. After the fix rounds: [issue 12](https://github.com/andymai/factory/issues/12)                                                                   |
 | Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |
 

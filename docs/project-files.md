@@ -20,7 +20,7 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `node`           | The Node.js version, for a project that needs one                                                                |
 | `setup`          | Commands that install the project before the agent starts                                                        |
 | `commands`       | The first words of each command that the agent may run, such as `make test`                                      |
-| `requiredChecks` | Names of the checks that must pass on the pull request                                                           |
+| `requiredChecks` | Names of the checks that must pass on the pull request. In a fix round, the agent may read their logs.           |
 | `generatedPaths` | Files that a tool writes. Their lines do not count for the size.                                                 |
 | `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |

@@ -51,12 +51,22 @@ const ANSWERS = {
   },
   'commits/main/check-runs?': {
     check_runs: [
-      { name: 'Test', conclusion: 'failure' },
-      { name: 'Slow', conclusion: 'timed_out' },
-      { name: 'Build', conclusion: 'success' },
-      { name: 'Lint', conclusion: null },
+      { id: 21, name: 'Test', conclusion: 'failure' },
+      { id: 22, name: 'Slow', conclusion: 'timed_out' },
+      { id: 23, name: 'Build', conclusion: 'success' },
+      { id: 24, name: 'Lint', conclusion: null },
     ],
   },
+  'commits/abc/check-runs?': {
+    check_runs: [
+      { id: 31, name: 'Test', conclusion: 'failure' },
+      { id: 32, name: 'Build', conclusion: 'success' },
+    ],
+  },
+  'actions/jobs/31 ': { run_id: 8, run_attempt: 2 },
+  'actions/runs/8/attempts/2 ': { actor: { login: 'ann' }, triggering_actor: { login: 'ben' } },
+  'actions/jobs/33 ': { run_id: 9, run_attempt: 1 },
+  'actions/runs/9/attempts/1 ': { actor: null, triggering_actor: { login: 'ann' } },
 };
 
 /** Puts a stand-in for `gh` in front, which logs each call with its token. */
@@ -73,7 +83,8 @@ function withGh(
   const log = join(folder, 'log');
   writeFileSync(join(folder, 'issue'), JSON.stringify(ISSUE));
   writeFileSync(join(folder, 'comments'), JSON.stringify(COMMENTS));
-  const pull = { head: { ref: 'factory/issue-5-1-1', repo: headRepo }, base: { repo: { id: 1 } } };
+  const head = { ref: 'factory/issue-5-1-1', sha: 'abc', repo: headRepo };
+  const pull = { head, base: { repo: { id: 1 } } };
   writeFileSync(join(folder, 'pull'), JSON.stringify(pull));
   writeFileSync(join(folder, 'reviews'), JSON.stringify(REVIEWS));
   writeFileSync(join(folder, 'lines'), JSON.stringify(LINE_COMMENTS));
@@ -83,7 +94,8 @@ function withGh(
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
-  github_pat_old* |*DELETE*failed | *title=bad*) exit 1 ;;
+  github_pat_old* |*DELETE*failed | *title=bad* | *jobs/40*) exit 1 ;;
+  *jobs/31/logs) echo 'It fails.' ;;
   *state=open*) echo ${open} ;;
   *pulls/7/reviews?per_page*) jq -r "\${@: -1}" '${folder}/reviews' ;;
   *pulls/7/comments?per_page*) jq -r "\${@: -1}" '${folder}/lines' ;;
@@ -130,7 +142,7 @@ describe('readIssue', () => {
 });
 
 describe('readPull', () => {
-  it('reads the branch, the reviews with a text, and the comments on lines', () => {
+  it('reads the branch, the reviews with a text, the comments on lines, and the failed checks', () => {
     const place = { path: 'a.ts', createdAt: '2026-01-02' };
     expect(withGh().github.readPull(7)).toEqual({
       branch: 'factory/issue-5-1-1',
@@ -148,11 +160,34 @@ describe('readPull', () => {
           body: '',
         },
       ],
+      failedChecks: [{ id: 31, name: 'Test' }],
     });
   });
 
   it.each([{ id: 2 }, null])('sees a fork when the branch is in the repository %j', (headRepo) => {
     expect(withGh(null, '', headRepo).github.readPull(7).isFork).toBe(true);
+  });
+});
+
+describe('the log of a check', () => {
+  it('comes with the people who started its run the first and the last time', () => {
+    const { github } = withGh();
+    expect(github.startersOf(31)).toEqual(['ann', 'ben']);
+    expect(github.readLog(31)).toBe('It fails.\n');
+  });
+
+  it('keeps an empty name for a deleted account, which nobody trusts', () => {
+    expect(withGh().github.startersOf(33)).toEqual(['', 'ann']);
+  });
+
+  it('is missing, with a note, when GitHub does not give it', () => {
+    const { github, notes } = withGh();
+    expect(github.startersOf(40)).toEqual([]);
+    expect(github.readLog(40)).toBeNull();
+    expect(notes).toEqual([
+      'GitHub did not say who started the check 40.',
+      'GitHub did not give the log of the check 40.',
+    ]);
   });
 });
 

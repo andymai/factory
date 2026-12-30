@@ -1,7 +1,7 @@
 import { agentArguments, workerPrompt } from './agent.ts';
 import { buildBrief } from './brief.ts';
 import type { Project } from './config.ts';
-import { buildFixBrief, refuseFix } from './fix.ts';
+import { buildFixBrief, readCheckLogs, refuseFix } from './fix.ts';
 import type { GitHub } from './github.ts';
 import { issueOfBranch, refuseTask, refuseWork, type Issue } from './issue.ts';
 
@@ -35,15 +35,18 @@ export function prepareFix(
   pull: Issue,
   project: Project,
   start: Start,
-  github: Pick<GitHub, 'readIssue' | 'readPull'>
+  github: Pick<GitHub, 'readIssue' | 'readPull' | 'startersOf' | 'readLog'>
 ): Preparation {
   const { config } = project;
   const details = github.readPull(pull.number);
   stopFor(refuseFix(pull, details, config), pull);
   const issue = github.readIssue(issueOfBranch(details.branch) ?? 0);
   stopFor(refuseTask(issue, config), issue);
-  const brief = buildFixBrief(pull, details, issue, config);
-  stopFor(brief === null ? 'has no open review comment and no comment to read' : null, pull);
+  const checks = readCheckLogs(details.failedChecks, config, github);
+  const brief = buildFixBrief(pull, details, checks, issue, config);
+  const nothing =
+    'has no open review comment, no required check that failed and no comment to read';
+  stopFor(brief === null ? nothing : null, pull);
   return prepareRun(brief ?? '', project, start);
 }
 
