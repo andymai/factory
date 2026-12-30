@@ -21,7 +21,10 @@ const COMMENTS = [
 const PULL = { title: 'fix: a', body: 'Text', head: 'factory/issue-5-1', base: 'main' };
 
 /** Puts a stand-in for `gh` in front, which logs each call with its token. */
-function withGh(personalToken: string | null = null): {
+function withGh(
+  personalToken: string | null = null,
+  open = ''
+): {
   github: GitHub;
   notes: string[];
   calls: () => string[];
@@ -33,7 +36,8 @@ function withGh(personalToken: string | null = null): {
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
-  github_pat_old*) exit 1 ;;
+  github_pat_old* | *DELETE*failed | *title=bad*) exit 1 ;;
+  *state=open*) echo ${open} ;;
   *comments?per_page*) jq -r "\${@: -1}" '${folder}/comments' ;;
   *pulls*) echo 9 ;;
   *"api repos/o/r/issues/5") cat '${folder}/issue' ;;
@@ -73,13 +77,21 @@ describe('readIssue', () => {
 });
 
 describe('setOutcome', () => {
-  it('adds the new label before it removes the old one, and keeps the other labels', () => {
+  it('adds the new label before it removes the old ones, and keeps the other labels', () => {
     const { github, calls } = withGh();
-    github.setOutcome({ number: 5, labels: ['bug', 'factory:failed'] }, 'factory:pr-open');
+    const labels = ['bug', 'factory:failed', 'factory:blocked'];
+    github.setOutcome({ number: 5, labels }, 'factory:pr-open');
     expect(calls()).toEqual([
       'app api repos/o/r/issues/5/labels -f labels[]=factory:pr-open',
+      'app api -X DELETE repos/o/r/issues/5/labels/factory%3Ablocked',
       'app api -X DELETE repos/o/r/issues/5/labels/factory%3Afailed',
     ]);
+  });
+
+  it('goes on when an old label is gone', () => {
+    const { github, notes } = withGh();
+    github.setOutcome({ number: 5, labels: ['factory:failed'] }, 'factory:pr-open');
+    expect(notes).toEqual(['GitHub did not remove the label factory:failed.']);
   });
 });
 
@@ -95,7 +107,18 @@ describe('openPull', () => {
   ])('makes %s the author', (_name, token, used) => {
     const { github, calls, notes } = withGh(token);
     expect(github.openPull(PULL)).toBe(9);
-    expect(calls()).toEqual(used.map((name) => `${name} ${REQUEST}`));
+    const requests = calls().filter((call) => !call.includes('state=open'));
+    expect(requests).toEqual(used.map((name) => `${name} ${REQUEST}`));
     expect(notes).toHaveLength(token === null || token === 'github_pat_new' ? 0 : 1);
+  });
+
+  it('finds the pull request that GitHub opened when the answer got lost', () => {
+    const { github, calls } = withGh('github_pat_old', '7');
+    expect(github.openPull(PULL)).toBe(7);
+    expect(calls().at(-1)).toContain('repos/o/r/pulls?state=open&head=o:factory/issue-5-1');
+  });
+
+  it('stops when GitHub opens no pull request', () => {
+    expect(() => withGh().github.openPull({ ...PULL, title: 'bad' })).toThrow('did not open');
   });
 });

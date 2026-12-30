@@ -21,7 +21,12 @@ export interface Git {
 
 export function openGit(cwd: string): Git {
   const output = (args: readonly string[]): string =>
-    execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+    execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
   return {
     output,
     fetchBundle: (file, branch) => {

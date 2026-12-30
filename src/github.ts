@@ -65,6 +65,16 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     return Number(api([`repos/${repo}/pulls`, ...args, '--jq', '.number'], token));
   };
 
+  /** GitHub can open the pull request, and its answer can still get lost. */
+  const tryCreate = (pull: NewPull, token?: string): number | null => {
+    try {
+      return create(pull, token);
+    } catch {
+      const path = `repos/${repo}/pulls?state=open&head=${repo.split('/')[0]}:${pull.head}`;
+      return Number(api([path, '--jq', '.[0].number // empty'])) || null;
+    }
+  };
+
   return {
     readIssue: (number) => {
       const issue = JSON.parse(api([`repos/${repo}/issues/${number}`])) as RestIssue;
@@ -85,24 +95,31 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const path = `repos/${repo}/issues/${number}/labels`;
       api([path, '-f', `labels[]=${label}`]);
       const old = Object.values(LABELS).filter((name) => name !== label && labels.includes(name));
-      for (const name of old) api(['-X', 'DELETE', `${path}/${encodeURIComponent(name)}`]);
+      for (const name of old) {
+        try {
+          api(['-X', 'DELETE', `${path}/${encodeURIComponent(name)}`]);
+        } catch {
+          note(`GitHub did not remove the label ${name}.`);
+        }
+      }
     },
     comment: (issue, body) => {
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
     },
     openPull: (pull) => {
-      if (personalToken === null) return create(pull);
       // Only a fine-grained token can be limited to this repository and to pull requests.
-      if (!personalToken.startsWith('github_pat_')) {
+      const isFineGrained = personalToken?.startsWith('github_pat_') === true;
+      if (personalToken !== null && !isFineGrained) {
         note('`FACTORY_PR_TOKEN` is not a fine-grained token, so the App opens the pull request.');
-        return create(pull);
       }
-      try {
-        return create(pull, personalToken);
-      } catch {
+      if (personalToken !== null && isFineGrained) {
+        const number = tryCreate(pull, personalToken);
+        if (number !== null) return number;
         note('`FACTORY_PR_TOKEN` could not open the pull request, so the App opens it.');
-        return create(pull);
       }
+      const number = tryCreate(pull);
+      if (number === null) throw new Error('GitHub did not open the pull request.');
+      return number;
     },
   };
 }
