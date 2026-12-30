@@ -58,7 +58,8 @@ When that is committed, get one review from each of two other Claudes:
 
 End with exactly one result in `.factory/result.json`, also when you stop early. Write it before you end your turn:
 
-- `{"status": "ready"}` when the work is committed. Also write the pull request text to `.factory/pr-body.md`, with the headings of the project's pull request template when it has one. End the text with the line "Review before this PR: <n> findings, <m> corrected.", which counts both reviews, and one sentence with the reason for each finding that you left. When a review is missing, add its error. When both are missing, the line is "Review before this PR: none." If the issue title is not a conventional commit, or has a capital letter after the type, add a `"title"` to the JSON. It is a conventional commit of 100 characters or fewer with a lower-case letter after the type. Keep the type and the scope of the issue title when it has them.
+- `{"status": "ready"}` when the work is committed. Also write the pull request text to `.factory/pr-body.md`, with the headings of the project's pull request template when it has one. The factory puts a line that closes the issue above your text, so do not write "Closes" and the number of the issue again. End the text with the line "Review before this PR: <n> findings, <m> corrected.", which counts both reviews, and one sentence with the reason for each finding that you left. When a review is missing, add its error. When both are missing, the line is "Review before this PR: none."
+  - The issue title becomes the title of the pull request. Add a `"title"` to the JSON when the issue title is not a conventional commit, has a capital letter after the type, or says more than your change does. For example, the issue title is "fix(parser): refuse an empty name and an empty date", and the date was right before your change. Your title is then "fix(parser): refuse an empty name". A title is a conventional commit of 100 characters or fewer with a lower-case letter after the type. When the issue title starts with a type, copy all of it up to the colon. If you change that part, the factory uses the issue title.
 - `{"status": "blocked", "question": "..."}` when you changed nothing because the change is too large, or when the brief leaves open a decision that the code, the docs, and a sensible default cannot settle. Ask one specific question.
 - `{"status": "failed", "reason": "..."}` when you cannot finish for another reason. Give the reason in one or two sentences.
 
@@ -68,6 +69,7 @@ Before you end your turn, make sure of these:
 - [ ] The last count is below {{limit}}, or the text starts with the proposal for parts.
 - [ ] Each check that you name in the text ran in this session, and the text gives its real result.
 - [ ] `.factory/result.json` has one of the three forms.
+- [ ] Your change does all that the title of the pull request says.
 
 # Notes of this project
 
