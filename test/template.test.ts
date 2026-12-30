@@ -30,6 +30,7 @@ describe('the files that a project copies', () => {
       addedLines: 400,
       turns: 400,
       workers: 1,
+      runsPerDay: null,
       fixRounds: 2,
       reviewScore: null,
     });

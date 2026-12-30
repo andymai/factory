@@ -44,11 +44,27 @@ const ANSWERS = {
   'issues/5 --jq .updated_at': { updated_at: '2026-01-05T00:00:00Z' },
   'factory.yml/runs?branch=factory/runner&': {
     workflow_runs: [
-      { status: 'queued', display_title: 'Factory worker #12' },
-      { status: 'in_progress', display_title: 'Another title' },
-      { status: 'completed', display_title: 'Factory worker #3' },
+      { status: 'queued', display_title: 'Factory worker #12', created_at: '2026-01-04' },
+      { status: 'in_progress', display_title: 'Another title', created_at: '2026-01-03' },
+      { status: 'completed', display_title: 'Factory worker #3', created_at: '2026-01-02' },
     ],
   },
+  'pulls?per_page=100': [
+    {
+      ...ISSUE,
+      created_at: '2026-01-02T00:00:00Z',
+      head: { ref: 'factory/issue-4-1-1', repo: { id: 1 } },
+      base: { repo: { id: 1 } },
+    },
+    {
+      ...ISSUE,
+      number: 6,
+      user: null,
+      created_at: '2026-01-03T00:00:00Z',
+      head: { ref: 'mine', repo: null },
+      base: { repo: { id: 1 } },
+    },
+  ],
   'commits/main/check-runs?': {
     check_runs: [
       { id: 21, name: 'Test', conclusion: 'failure' },
@@ -73,7 +89,8 @@ const ANSWERS = {
 function withGh(
   personalToken: string | null = null,
   open = '',
-  headRepo: { id: number } | null = { id: 1 }
+  headRepo: { id: number } | null = { id: 1 },
+  refused = 'none'
 ): {
   github: GitHub;
   notes: string[];
@@ -94,7 +111,7 @@ function withGh(
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
-  github_pat_old* |*DELETE*failed | *title=bad* | *jobs/40*) exit 1 ;;
+  github_pat_old* |*DELETE*failed | *title=bad* | *jobs/40* | ${refused}) exit 1 ;;
   *--allow-escape-sequences*jobs/31/logs) echo 'It fails.' ;;
   *jobs/31/logs) exit 1 ;;
   *state=open*) echo ${open} ;;
@@ -228,8 +245,34 @@ describe('the requests of the queue', () => {
     expect(github.labeledAt(5, 'factory:queued')).toBe(Date.parse('2026-01-05'));
   });
 
-  it('read the issues of the runs that did not end', () => {
-    expect(withGh().github.activeRuns()).toEqual([12, null]);
+  it('read the runs of the worker', () => {
+    expect(withGh().github.workerRuns()).toEqual([
+      { issue: 12, createdAt: Date.parse('2026-01-04'), isActive: true },
+      { issue: null, createdAt: Date.parse('2026-01-03'), isActive: true },
+      { issue: 3, createdAt: Date.parse('2026-01-02'), isActive: false },
+    ]);
+  });
+
+  it('read the open pull requests, without the words of their authors', () => {
+    const state = { isOpen: true, isPullRequest: true, labels: ['bug'], assignees: ['ben'] };
+    const [first, second] = withGh().github.openPulls();
+    expect(first).toEqual({
+      ...state,
+      number: 5,
+      author: 'ann',
+      branch: 'factory/issue-4-1-1',
+      isFork: false,
+      openedAt: Date.parse('2026-01-02'),
+    });
+    expect(second).toMatchObject({ number: 6, author: '', isFork: true });
+  });
+
+  it('go on with a note when the token cannot read the pull requests', () => {
+    const { github, notes } = withGh(null, '', { id: 1 }, '*pulls?per_page*');
+    expect(github.openPulls()).toEqual([]);
+    expect(notes).toEqual([
+      'GitHub did not give the open pull requests, so none of them stops new work.',
+    ]);
   });
 
   it('read the checks that fail on a branch', () => {

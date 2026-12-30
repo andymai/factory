@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { anIssue, aConfig } from '../test/fixtures.ts';
-import { isTrusted, normalizeLogin, refuseWork } from './issue.ts';
+import { isTrusted, normalizeLogin, priorityOf, refuseWork } from './issue.ts';
 
 const config = aConfig({ maintainers: ['ann', 'ben'], holdLabels: ['needs-design', 'feature'] });
 
@@ -16,6 +16,30 @@ describe('isTrusted', () => {
 
   it.each(['stranger', 'app/other', 'builder', 'Ann', ''])('does not trust "%s"', (login) => {
     expect(isTrusted(login, config)).toBe(false);
+  });
+});
+
+describe('priorityOf', () => {
+  it('goes from critical to low', () => {
+    const labels = ['priority:low', 'priority:critical', 'priority:medium', 'priority:high'];
+    const sorted = labels.toSorted((a, b) => priorityOf([b]) - priorityOf([a]));
+    expect(sorted.map((label) => label.slice('priority:'.length))).toEqual([
+      'critical',
+      'high',
+      'medium',
+      'low',
+    ]);
+  });
+
+  it('reads a label with a space or a capital letter', () => {
+    expect(priorityOf(['Priority: High'])).toBe(priorityOf(['priority:high']));
+  });
+
+  it('is medium without a label that it knows, and the highest one of two', () => {
+    const medium = priorityOf(['priority:medium']);
+    expect(priorityOf([])).toBe(medium);
+    expect(priorityOf(['bug', 'priority:some'])).toBe(medium);
+    expect(priorityOf(['priority:low', 'priority:high'])).toBe(priorityOf(['priority:high']));
   });
 });
 

@@ -19,6 +19,18 @@ export interface NewPull {
 /** A part that is not there stays as it is. */
 export type PullEdit = Partial<Pick<NewPull, 'title' | 'body'>>;
 
+/** A run of the worker. The times here and below are in milliseconds. */
+export interface WorkerRun {
+  /** The issue or the pull request, or null when the title of the run names none. */
+  readonly issue: number | null;
+  readonly createdAt: number;
+  readonly isActive: boolean;
+}
+
+export interface OpenPull extends IssueState, Pick<PullDetails, 'branch' | 'isFork'> {
+  readonly openedAt: number;
+}
+
 export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
   readonly readPull: (pull: number) => PullDetails;
@@ -33,8 +45,10 @@ export interface GitHub {
   readonly listIssues: (label: string) => readonly IssueState[];
   /** When the issue got the label the last time, in milliseconds. */
   readonly labeledAt: (issue: number, label: string) => number;
-  /** The issue of each run of the worker that did not end, or null when its title names none. */
-  readonly activeRuns: () => readonly (number | null)[];
+  /** The newest 100 runs of the worker. */
+  readonly workerRuns: () => readonly WorkerRun[];
+  /** All open pull requests, also the ones of other people. Empty when GitHub does not give them. */
+  readonly openPulls: () => readonly OpenPull[];
   /** Names of the checks that fail on the newest commit of the branch. */
   readonly failingChecks: (branch: string) => readonly string[];
   readonly startWorker: (issue: number) => void;
@@ -75,6 +89,14 @@ interface RestPull {
   };
   readonly base: { readonly repo: { readonly id: number } };
 }
+
+interface RestRun {
+  readonly display_title: string;
+  readonly status: string;
+  readonly created_at: string;
+}
+
+const isFork = ({ head, base }: RestPull): boolean => head.repo?.id !== base.repo.id;
 
 type Review = Comment & { readonly state: string };
 
@@ -186,12 +208,13 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     },
     readPull: (number) => {
       const path = `pulls/${number}`;
-      const { head, base } = JSON.parse(api([`repos/${repo}/${path}`])) as RestPull;
+      const pull = JSON.parse(api([`repos/${repo}/${path}`])) as RestPull;
+      const { head } = pull;
       const reviews = readAll<Review>(`${path}/reviews`, 'createdAt: .submitted_at, state');
       return {
         branch: head.ref,
         head: head.sha,
-        isFork: head.repo?.id !== base.repo.id,
+        isFork: isFork(pull),
         // A review that only has comments on lines gives an empty text.
         reviews: reviews.filter(({ body, state }) => body.trim() !== '' && state !== 'DISMISSED'),
         reviewComments: readAll(
@@ -237,11 +260,37 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
         times.length > 0 ? times : lines(`repos/${repo}/issues/${issue}`, '.updated_at', []);
       return Math.max(...known.map((time) => Date.parse(time)));
     },
-    activeRuns: () => {
-      // The newest 100 runs are enough, because a run has a time limit.
+    workerRuns: () => {
+      // The newest 100 runs are enough, because a run and the daily limit have a maximum.
       const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/runs?branch=${WORKER_BRANCH}&per_page=100`;
-      const filter = '.workflow_runs[] | select(.status != "completed") | .display_title | tojson';
-      return lines(path, filter, []).map((title) => Number(/#(\d+)"$/.exec(title)?.[1]) || null);
+      const filter = '.workflow_runs[] | {display_title, status, created_at} | tojson';
+      return lines(path, filter, []).map((line) => {
+        const { display_title: title, status, created_at: time } = JSON.parse(line) as RestRun;
+        return {
+          issue: Number(/#(\d+)$/.exec(title)?.[1]) || null,
+          createdAt: Date.parse(time),
+          isActive: status !== 'completed',
+        };
+      });
+    },
+    openPulls: () => {
+      try {
+        const path = `repos/${repo}/pulls?per_page=100`;
+        return lines(path, '.[] | del(.title, .body) | tojson').map((line) => {
+          const pull = JSON.parse(line) as RestIssue & RestPull & { readonly created_at: string };
+          return {
+            ...stateOf(pull),
+            isPullRequest: true,
+            branch: pull.head.ref,
+            isFork: isFork(pull),
+            openedAt: Date.parse(pull.created_at),
+          };
+        });
+      } catch {
+        // On a private repo, the token of the queue cannot read them, and there are no fix rounds.
+        note('GitHub did not give the open pull requests, so none of them stops new work.');
+        return [];
+      }
     },
     failingChecks: (branch) => failedChecks(branch).map(({ name }) => name),
     startWorker: (issue) => {
