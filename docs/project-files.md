@@ -36,7 +36,7 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
 | `holdLabels`     | Labels that keep an issue or a pull request away from the worker. An assignee does the same.                     |
 | `personAsAuthor` | With `true`, the App never opens a pull request in place of a person. `false` when you leave it out.             |
-| `limits`         | `addedLines` (400 at most), `turns`, `workers` of the queue, and `fixRounds` and `reviewScore` of the gate       |
+| `limits`         | `addedLines` (400 at most), `turns`, `workers` and `runsPerDay` (queue), `fixRounds` and `reviewScore` (gate)    |
 
 A project at an older commit of the factory does not know `reviewers`, and stops at it. The App itself cannot be a reviewer, because its comment counts as the answer to a finding.
 
@@ -51,7 +51,7 @@ The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls
 
 ## Queue
 
-The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks when an issue gets this label, and when a run gives its issue a result. A schedule starts it too, but GitHub can be hours late with it. The template does not have it. To use it, add this workflow and the label `factory:queued`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
+The [queue](../src/queue.ts) starts the worker on the most important issue with the label `factory:queued`. It looks when an issue gets this label, when a run gives its issue a result, and when a merge closes such an issue. A schedule starts it too, but GitHub can be hours late with it. The template does not have it. To use it, add this workflow and the label `factory:queued`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
 
 ```yaml
 name: Factory queue
@@ -60,7 +60,7 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   issues:
-    types: [labeled]
+    types: [labeled, closed]
 
 permissions: {}
 
@@ -75,6 +75,10 @@ jobs:
     uses: andymai/factory/.github/workflows/queue.yml@<commit>
 ```
 
+- The labels `priority:critical`, `priority:high`, `priority:medium` and `priority:low` give the order. An issue without one of them counts as medium. With the same priority, the oldest issue starts first.
+- `limits.runsPerDay` is the number of runs in one UTC day, 100 at most. After it, the queue starts no run until the next day. A run that a person started and a fix round count too. A second attempt of a run does not. When you leave it out, there is no limit. A project at an older commit of the factory stops at this key.
+- An open pull request of the factory comes before new work. When one is open for more than 1 hour, one worker stays free for its fix round. With one worker, no new issue starts then. After 2 hours, no new issue starts at all. The log names the pull request.
+- A pull request does not count when it has an assignee or a hold label. So assign it to yourself when you take it over. On a private repo, the queue cannot read the pull requests, so none of them counts.
 - `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
 - An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.

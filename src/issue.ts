@@ -34,6 +34,19 @@ export const LABELS = {
   failed: 'factory:failed',
 } as const;
 
+/** The part of a label after `priority:`. A later one is more important. */
+const PRIORITIES = ['low', 'medium', 'high', 'critical'];
+
+/** A higher number is more important. Without a label that says it, an issue is medium. */
+export function priorityOf(labels: readonly string[]): number {
+  const known = labels.flatMap((label) => {
+    const level = /^priority:\s*(\w+)$/i.exec(label)?.[1] ?? '';
+    const priority = PRIORITIES.indexOf(level.toLowerCase());
+    return priority === -1 ? [] : [priority];
+  });
+  return known.length > 0 ? Math.max(...known) : PRIORITIES.indexOf('medium');
+}
+
 type Trust = Pick<ProjectConfig, 'maintainers' | 'app'>;
 
 /** GitHub names an App's account `my-app[bot]` in the REST API and `app/my-app` in the output of gh. */

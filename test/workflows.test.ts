@@ -12,12 +12,19 @@ const QUEUE_RIGHTS = {
 };
 
 describe('the queue', () => {
-  const { jobs } = readWorkflow(QUEUE);
+  const { on, jobs } = readWorkflow(QUEUE);
 
   it('starts when an issue gets the first label, and when a run gave its issue a result', () => {
-    const found = jobs.dispatch?.if?.match(/factory:[\w-]+/g) ?? [];
+    const found = jobs.dispatch?.if?.match(/(?<=label\.name == ')factory:[\w-]+/g) ?? [];
     const expected = Object.values(LABELS).filter((label) => label !== LABELS.running);
     expect(found.toSorted()).toEqual(expected.toSorted());
+  });
+
+  it('starts when a merge closes an issue, because an old pull request stops new work', () => {
+    expect(on?.issues?.types.toSorted()).toEqual(['closed', 'labeled']);
+    expect(jobs.dispatch?.if).toContain(
+      `(github.event.action == 'closed' && contains(github.event.issue.labels.*.name, '${LABELS.prOpen}'))`
+    );
   });
 });
 

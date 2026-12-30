@@ -1,16 +1,27 @@
 import type { ProjectConfig } from './config.ts';
-import type { GitHub } from './github.ts';
-import { LABELS, refuseWork, type IssueState } from './issue.ts';
+import { refuseFix } from './fix.ts';
+import type { GitHub, OpenPull, WorkerRun } from './github.ts';
+import { LABELS, priorityOf, refuseWork, type IssueState } from './issue.ts';
 
 /** The time limits of both jobs in `worker.yml`. After it, a run without a result is over. */
 export const WORKER_MINUTES = 130;
 
+const HOUR = 60 * 60_000;
+
+/** An issue with the running label, and the time in milliseconds when it got it. */
+export interface RunningIssue {
+  readonly number: number;
+  readonly since: number;
+}
+
 export interface QueueState {
   readonly queued: readonly IssueState[];
-  /** The issues with the running label, and the time in milliseconds when each one got it. */
-  readonly running: readonly { readonly number: number; readonly since: number }[];
+  readonly running: readonly RunningIssue[];
   /** The issue of each run that did not end, or null when its title names none. */
   readonly activeRuns: readonly (number | null)[];
+  /** The number of runs in this UTC day. */
+  readonly runsToday: number;
+  readonly openPulls: readonly OpenPull[];
   /** Names of the checks that fail on the default branch. */
   readonly failingChecks: readonly string[];
 }
@@ -23,9 +34,50 @@ export interface Plan {
   readonly notes: readonly string[];
 }
 
-/** What the dispatcher does now. An issue with a lower number is older. */
+/** Counts each run that began in the UTC day of `now`, also one that GitHub does not show yet. */
+export function countToday(
+  running: readonly RunningIssue[],
+  runs: readonly WorkerRun[],
+  now: number
+): number {
+  const midnight = new Date(now).setUTCHours(0, 0, 0, 0);
+  // Each run without a number can be the run of one issue. The latest label has the fewest of them.
+  const unnamed = runs.filter(({ issue }) => issue === null);
+  const isShown = ({ number, since }: RunningIssue): boolean => {
+    if (runs.some(({ issue, createdAt }) => issue === number && createdAt >= since)) return true;
+    const index = unnamed.findIndex(({ createdAt }) => createdAt >= since);
+    if (index !== -1) unnamed.splice(index, 1);
+    return index !== -1;
+  };
+  const hidden = running
+    .filter(({ since }) => since >= midnight)
+    .toSorted((a, b) => b.since - a.since)
+    .filter((issue) => !isShown(issue));
+  return runs.filter(({ createdAt }) => createdAt >= midnight).length + hidden.length;
+}
+
+/** The pull requests of the factory that wait for longer than this, without the ones that a person has. */
+const waitingPulls = (
+  pulls: readonly OpenPull[],
+  hours: number,
+  config: ProjectConfig,
+  now: number
+): readonly number[] =>
+  pulls
+    .filter((pull) => now - pull.openedAt > hours * HOUR && refuseFix(pull, pull, config) === null)
+    .map(({ number }) => number);
+
+const listNumbers = (numbers: readonly number[]): string =>
+  numbers.map((number) => `#${number}`).join(', ');
+
+/** An issue with a lower number is older. */
+const byPriority = (a: IssueState, b: IssueState): number =>
+  priorityOf(b.labels) - priorityOf(a.labels) || a.number - b.number;
+
+/** What the dispatcher does now. */
 export function planQueue(state: QueueState, config: ProjectConfig, now: number): Plan {
-  const { queued, running, activeRuns, failingChecks } = state;
+  const { queued, running, activeRuns, runsToday, openPulls, failingChecks } = state;
+  const { workers, runsPerDay } = config.limits;
   const isOver = (since: number): boolean => now - since > WORKER_MINUTES * 60_000;
   const withoutRun = running.filter(({ number }) => !activeRuns.includes(number));
   const release = withoutRun.filter(({ since }) => isOver(since)).map(({ number }) => number);
@@ -36,15 +88,38 @@ export function planQueue(state: QueueState, config: ProjectConfig, now: number)
     const notes = [`No run starts, because ${names} fails on the default branch.`];
     return { release, start: [], notes };
   }
+  const old = waitingPulls(openPulls, 2, config, now);
+  if (old.length > 0) {
+    const notes = [`No new issue starts. Open for more than 2 hours: ${listNumbers(old)}.`];
+    return { release, start: [], notes };
+  }
+  if (runsPerDay !== null && runsToday >= runsPerDay) {
+    const notes = [
+      `No run starts, because this UTC day has ${runsToday} runs, and the limit is ${runsPerDay}.`,
+    ];
+    return { release, start: [], notes };
+  }
+
+  const notes: string[] = [];
+  // A fix round that works now has its worker already.
+  const waiting = waitingPulls(openPulls, 1, config, now).filter(
+    (number) => !activeRuns.includes(number)
+  );
+  if (waiting.length > 0) {
+    notes.push(
+      `One worker stays free for a fix round. Open for more than 1 hour: ${listNumbers(waiting)}.`
+    );
+  }
+  const reserved = waiting.length > 0 ? 1 : 0;
 
   // GitHub can show a new run late. Until then, only the label says that the run has a place.
   const taken = activeRuns.length + withoutRun.length - release.length;
-  const free = Math.max(0, config.limits.workers - taken);
+  const leftToday = runsPerDay === null ? Infinity : runsPerDay - runsToday;
+  const free = Math.max(0, Math.min(workers - taken - reserved, leftToday));
   const hasPlace = ({ number, labels }: IssueState): boolean =>
     activeRuns.includes(number) || (labels.includes(LABELS.running) && !release.includes(number));
   const start: IssueState[] = [];
-  const notes: string[] = [];
-  for (const issue of queued.toSorted((a, b) => a.number - b.number)) {
+  for (const issue of queued.toSorted(byPriority)) {
     if (start.length === free) break;
     if (hasPlace(issue)) continue;
     const reason = refuseWork(issue, config);
@@ -93,13 +168,20 @@ export function dispatch(
   config: ProjectConfig,
   { github, note, now, finished }: QueueServices
 ): void {
+  const queued = github.listIssues(LABELS.queued);
+  const running = github
+    .listIssues(LABELS.running)
+    .filter(({ number }) => number !== finished)
+    .map(({ number }) => ({ number, since: github.labeledAt(number, LABELS.running) }));
+  const runs = github.workerRuns();
   const state: QueueState = {
-    queued: github.listIssues(LABELS.queued),
-    running: github
-      .listIssues(LABELS.running)
-      .filter(({ number }) => number !== finished)
-      .map(({ number }) => ({ number, since: github.labeledAt(number, LABELS.running) })),
-    activeRuns: github.activeRuns().filter((issue) => issue === null || issue !== finished),
+    queued,
+    running,
+    activeRuns: runs
+      .filter(({ issue, isActive }) => isActive && (issue === null || issue !== finished))
+      .map(({ issue }) => issue),
+    runsToday: countToday(running, runs, now),
+    openPulls: github.openPulls(),
     failingChecks: github.failingChecks(base),
   };
   const { release, start, notes } = planQueue(state, config, now);

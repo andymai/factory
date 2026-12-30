@@ -9,6 +9,9 @@ export const PROJECT_DIR = '.github/factory';
 /** No pull request of the factory adds this many lines or more, whatever the project's config says. */
 export const MAX_ADDED_LINES = 400;
 
+/** The queue reads this many runs, so it cannot count more. */
+const MAX_RUNS_PER_DAY = 100;
+
 const DEFAULT_TURNS = 400;
 const DEFAULT_WORKERS = 1;
 const DEFAULT_FIX_ROUNDS = 2;
@@ -46,6 +49,8 @@ export interface ProjectConfig {
     readonly turns: number;
     /** The queue starts no more runs of the worker than this at the same time. */
     readonly workers: number;
+    /** The queue starts no run after this many in one UTC day. Null for no limit. */
+    readonly runsPerDay: number | null;
     /** After this many fix rounds, a person takes over a pull request that is not ready. */
     readonly fixRounds: number;
     /** A review with a lower score starts a fix round. Null for a project without such a review. */
@@ -155,14 +160,20 @@ function parseNode(value: unknown): string | null {
 }
 
 function parseLimits(value: unknown): ProjectConfig['limits'] {
-  const keys = ['addedLines', 'turns', 'workers', 'fixRounds', 'reviewScore'];
+  const keys = ['addedLines', 'turns', 'workers', 'runsPerDay', 'fixRounds', 'reviewScore'];
   const limits = object(value, '"limits"', keys);
   const addedLines = count(limits.addedLines, 'limits.addedLines', MAX_ADDED_LINES);
   if (addedLines > MAX_ADDED_LINES) fail(`"limits.addedLines" can be ${MAX_ADDED_LINES} at most.`);
+  const runsPerDay =
+    limits.runsPerDay === undefined ? null : count(limits.runsPerDay, 'limits.runsPerDay');
+  if (runsPerDay !== null && runsPerDay > MAX_RUNS_PER_DAY) {
+    fail(`"limits.runsPerDay" can be ${MAX_RUNS_PER_DAY} at most.`);
+  }
   return {
     addedLines,
     turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS),
     workers: count(limits.workers, 'limits.workers', DEFAULT_WORKERS),
+    runsPerDay,
     fixRounds:
       limits.fixRounds === undefined
         ? DEFAULT_FIX_ROUNDS
