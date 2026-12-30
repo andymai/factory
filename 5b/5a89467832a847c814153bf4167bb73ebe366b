@@ -1,0 +1,26 @@
+src/queue.ts
+  s_d24a3fa45459cf::t_2be03adf5ffa88 57-75
+src/queue.test.ts
+  s_d24a3fa45459cf::t_2be03adf5ffa88 6,127-142
+  s_d24a3fa45459cf::t_85a36f2762634b 143
+src/main.ts
+  s_d24a3fa45459cf::t_2be03adf5ffa88 11,55-60
+.github/workflows/queue.yml
+  s_d24a3fa45459cf::t_2be03adf5ffa88 70-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b5a89467832a847c814153bf4167bb73ebe366b",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
