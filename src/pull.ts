@@ -26,6 +26,13 @@ export function chooseTitle(issueTitle: string, agentTitle: string | null): stri
   return isAllowed ? agentTitle : issueTitle;
 }
 
+/** Why the token cannot make a person the author, or null when GitHub must decide. Never shows the token. */
+export function refuseToken(token: string | null): string | null {
+  if (token === null) return '`FACTORY_PR_TOKEN` is missing';
+  // Only a fine-grained token can be limited to this repository and to pull requests.
+  return token.startsWith('github_pat_') ? null : '`FACTORY_PR_TOKEN` is not a fine-grained token';
+}
+
 const LIST_ITEM = String.raw`(?:[-*+]|\d+[.)])[ \t]+`;
 const HEADING_OR_EMPTY = /^(?:#{1,6}[ \t]|\s*$)/;
 const NEXT_BLOCK = new RegExp(String.raw`^(?:#{1,6}[ \t]|\s*$|${LIST_ITEM})`);

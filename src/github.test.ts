@@ -83,7 +83,8 @@ function withGh(
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
-  github_pat_old* | *DELETE*failed | *title=bad*) exit 1 ;;
+  github_pat_slow*) [ "$(grep -c '^github_pat_slow' '${log}')" -gt 1 ] && echo 9 ;;
+  github_pat_old* |*DELETE*failed | *title=bad*) exit 1 ;;
   *state=open*) echo ${open} ;;
   *pulls/7/reviews?per_page*) jq -r "\${@: -1}" '${folder}/reviews' ;;
   *pulls/7/comments?per_page*) jq -r "\${@: -1}" '${folder}/lines' ;;
@@ -219,19 +220,52 @@ describe('openPull', () => {
     ['the App when the token does not work', 'github_pat_old', ['github_pat_old', 'app']],
   ])('makes %s the author', (_name, token, used) => {
     const { github, calls, notes } = withGh(token);
-    expect(github.openPull(PULL)).toBe(9);
+    expect(github.openPull(PULL, false)).toBe(9);
     const requests = calls().filter((call) => !call.includes('state=open'));
     expect(requests).toEqual(used.map((name) => `${name} ${REQUEST}`));
     expect(notes).toHaveLength(token === null || token === 'github_pat_new' ? 0 : 1);
   });
 
-  it('finds the pull request that GitHub opened when the answer got lost', () => {
-    const { github, calls } = withGh('github_pat_old', '7');
-    expect(github.openPull(PULL)).toBe(7);
-    expect(calls().at(-1)).toContain('repos/o/r/pulls?state=open&head=o:factory/issue-5-1');
-  });
+  it.each([
+    ['', false],
+    [' of a person', true],
+  ])(
+    'finds the pull request%s that GitHub opened when the answer got lost',
+    (_name, personAsAuthor) => {
+      const { github, calls } = withGh('github_pat_old', '7');
+      expect(github.openPull(PULL, personAsAuthor)).toBe(7);
+      expect(calls().at(-1)).toContain('repos/o/r/pulls?state=open&head=o:factory/issue-5-1');
+    }
+  );
 
   it('stops when GitHub opens no pull request', () => {
-    expect(() => withGh().github.openPull({ ...PULL, title: 'bad' })).toThrow('did not open');
+    const { github } = withGh();
+    expect(() => github.openPull({ ...PULL, title: 'bad' }, false)).toThrow('did not open');
+  });
+
+  it.each([
+    ['is missing', null, 0, 'is missing'],
+    ['is not fine-grained', 'ghp_wide', 0, 'is not a fine-grained token'],
+    ['is refused by GitHub', 'github_pat_old', 2, 'could not open the pull request'],
+  ])(
+    'never lets the App replace a person when the token %s',
+    (_name, token, requests, tokenFault) => {
+      const { github, calls, notes } = withGh(token);
+      const opened = github.openPull(PULL, true);
+      expect(opened).toEqual({ tokenFault: expect.stringContaining(tokenFault) });
+      const creates = calls().filter((call) => !call.includes('state=open'));
+      expect(creates).toEqual(Array.from({ length: requests }, () => `${token} ${REQUEST}`));
+      expect(JSON.stringify([opened, notes])).not.toMatch(/ghp_|github_pat_|wide|old/);
+    }
+  );
+
+  it.each(['github_pat_new', 'github_pat_slow'])('makes the owner of %s the author', (token) => {
+    const { github, calls } = withGh(token);
+    expect(github.openPull(PULL, true)).toBe(9);
+    expect(calls().at(-1)).toBe(`${token} ${REQUEST}`);
+  });
+
+  it.each([null, 'ghp_wide'])('finds an open pull request with the token %j', (token) => {
+    expect(withGh(token, '7').github.openPull(PULL, true)).toBe(7);
   });
 });

@@ -21,6 +21,8 @@ interface Scene {
   /** What the agent does in its clone of the project, on its branch. */
   readonly work?: ((cwd: string) => void) | null;
   readonly failedPushes?: number;
+  /** Why the token of the person does not work, in a project that needs a person as the author. */
+  readonly tokenFault?: string;
 }
 
 const TOO_LARGE: Scene = { work: (cwd) => commitFiles(cwd, { 'src/a.ts': 400 }) };
@@ -32,6 +34,7 @@ async function run({
   files = READY,
   work = (cwd) => commitFiles(cwd, { 'src/a.ts': 3 }),
   failedPushes = 0,
+  tokenFault,
 }: Scene) {
   const origin = aRepo(['readme.md', '.github/ci.yml']);
   const [agent, clean, folder] = ['agent', 'clean', 'files'].map((name) =>
@@ -73,13 +76,14 @@ async function run({
       url: 'https://run',
       repoUrl: 'https://github.com/o/r',
     },
-    config,
+    { ...config, personAsAuthor: tokenFault !== undefined },
     {
       github: {
         readIssue: () => versions[reads++ === 0 ? 0 : 1],
         setOutcome: (_issue, label) => void labels.push(label),
         comment: (_issue, body) => void comments.push(body),
-        openPull: (pull) => pulls.push(pull),
+        openPull: (pull, personAsAuthor) =>
+          personAsAuthor && tokenFault !== undefined ? { tokenFault } : pulls.push(pull),
       },
       git: flaky,
       note: (line) => void notes.push(line),
@@ -183,6 +187,20 @@ describe('publish', () => {
       expect(comment).toContain(`https://github.com/o/r/tree/${BRANCH}`);
     }
   );
+
+  it('says how to open the pull request by hand when the token of the person fails', async () => {
+    const tokenFault = '`FACTORY_PR_TOKEN` is missing';
+    const { pulls, labels, comment, isPushed, notes } = await run({ tokenFault });
+    expect({ pulls, isPushed }).toEqual({ pulls: [], isPushed: true });
+    expect(labels).toEqual(['factory:failed']);
+    expect(comment).toContain(tokenFault);
+    expect(comment).toContain(`(https://github.com/o/r/tree/${BRANCH})`);
+    expect(comment).toContain(
+      `(https://github.com/o/r/compare/main...${BRANCH}?expand=1&body=Closes%20%235)`
+    );
+    expect(comment).toContain('\n> Part 1 is the store.');
+    expect(notes).toContain(`The factory opened no pull request, because ${tokenFault}.`);
+  });
 
   it('gives the text of the agent with a change that is too large', async () => {
     const { comment } = await run(TOO_LARGE);

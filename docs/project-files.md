@@ -25,9 +25,12 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
 | `holdLabels`     | Labels that keep an issue or a pull request away from the worker. An assignee does the same.                     |
+| `personAsAuthor` | With `true`, the App never opens a pull request in place of a person. `false` when you leave it out.             |
 | `limits`         | `addedLines` (400 at most), `turns`, `workers` of the queue, and `fixRounds` and `reviewScore` of the gate       |
 
 A project at an older commit of the factory does not know `reviewers`, and stops at it. The App itself cannot be a reviewer, because its comment counts as the answer to a finding.
+
+Set `personAsAuthor` to `true` when a check of your project skips the pull requests of an App. It needs the secret `FACTORY_PR_TOKEN`. When the token is missing or does not work, the factory opens no pull request. The commits stay on their branch. A comment on the issue gives the reason and a link to open the pull request by hand. A project at an older commit of the factory stops at this key.
 
 In a path, `*` stands for a part of one name, and `**/` for any folders. A folder covers all files in it.
 
@@ -80,11 +83,11 @@ Do not repeat the rules in `CLAUDE.md`, because the agent reads that file too.
 
 ## Secrets
 
-| Secret                    | Where it comes from                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE_CODE_OAUTH_TOKEN` | The output of `claude setup-token`                                                                                                |
-| `FACTORY_APP_PRIVATE_KEY` | The private key of the App. The App can write contents, issues and pull requests, and nothing else.                               |
-| `FACTORY_PR_TOKEN`        | Optional. A fine-grained token for this one repo that can write pull requests. Its owner becomes the author of each pull request. |
+| Secret                    | Where it comes from                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_OAUTH_TOKEN` | The output of `claude setup-token`                                                                                                                         |
+| `FACTORY_APP_PRIVATE_KEY` | The private key of the App. The App can write contents, issues and pull requests, and nothing else.                                                        |
+| `FACTORY_PR_TOKEN`        | Optional without `personAsAuthor`. A fine-grained token for this one repo that can write pull requests. Its owner becomes the author of each pull request. |
 
 ## Runner branch
 

@@ -20,6 +20,7 @@ describe('parseConfig', () => {
       refusedPaths: [],
       refusedText: [],
       holdLabels: [],
+      personAsAuthor: false,
       limits: { addedLines: MAX_ADDED_LINES, turns: 400, ...NEW_LIMITS },
     });
   });
@@ -45,6 +46,7 @@ describe('parseConfig', () => {
       refusedPaths: ['deploy/', 'site.json'],
       refusedText: ['[deploy]'],
       holdLabels: ['needs-design'],
+      personAsAuthor: true,
       limits: { addedLines: 200, turns: 50, workers: 3, fixRounds: 1, reviewScore: 4 },
     };
     expect(parse(settings)).toEqual({ ...MINIMAL, ...settings });
@@ -59,6 +61,8 @@ describe('parseConfig', () => {
     ['a person as the App', { app: { ...APP, login: 'ann' } }, '"app.login" must be the bot'],
     ['a key with a spelling mistake', { refusedPath: ['x'] }, 'unknown key "refusedPath"'],
     ['a list that is a string', { setup: 'make' }, '"setup" must be a list'],
+    ['a switch as text', { personAsAuthor: 'true' }, '"personAsAuthor" must be true or false'],
+    ['a switch that is null', { personAsAuthor: null }, '"personAsAuthor" must be true or false'],
     ['a limit above the maximum', { limits: { addedLines: 401 } }, 'can be 400 at most'],
     ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
     ['no workers', { limits: { workers: 0 } }, '"limits.workers" must be a positive'],
