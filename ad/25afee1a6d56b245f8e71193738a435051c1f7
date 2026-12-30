@@ -1,0 +1,48 @@
+test/worker-publish.test.ts
+  s_d24a3fa45459cf::t_275be71f0cbd7d 50,56,62-67
+  s_d24a3fa45459cf::t_ef706fe1b213cd 68-69
+.github/workflows/worker.yml
+  s_d24a3fa45459cf::t_2519c926e7abff 53,124,134,328
+  s_d24a3fa45459cf::t_05fb02c30d4e7f 129-130
+  s_d24a3fa45459cf::t_405ddc3d2bb2ff 125
+test/worker-runner.test.ts
+  s_d24a3fa45459cf::t_275be71f0cbd7d 6,126-146,161-170
+  s_d24a3fa45459cf::t_405ddc3d2bb2ff 147-160
+test/workflows.ts
+  s_d24a3fa45459cf::t_3a0aa6a00bae0c 26
+src/publish.test.ts
+  s_d24a3fa45459cf::t_405ddc3d2bb2ff 41,55-57,92,386,427-431
+  s_d24a3fa45459cf::t_d4b42ec1707d96 432-433
+  s_d24a3fa45459cf::t_73678c61069d6c 14,26-27,66,93,163,302-303,305,308-309,313-314,316-320
+  s_d24a3fa45459cf::t_d6aae04319b5d4 94,301,304,306-307,310-312,315
+  s_d24a3fa45459cf::t_4540ba5972cea3 95-96,161-162
+docs/size-limit.md
+  s_d24a3fa45459cf::t_405ddc3d2bb2ff 17
+src/publish.ts
+  s_d24a3fa45459cf::t_405ddc3d2bb2ff 93,97-100,219-223
+  s_d24a3fa45459cf::t_73678c61069d6c 123,125-126,129,131,161
+  s_d24a3fa45459cf::t_d6aae04319b5d4 115-122,124,127-128,130,132-135,157-160,162-164
+src/git.ts
+  s_d24a3fa45459cf::t_d6aae04319b5d4 19-22,24,46,52
+  s_d24a3fa45459cf::t_73678c61069d6c 23,47-51
+src/git.test.ts
+  s_d24a3fa45459cf::t_d6aae04319b5d4 63,72
+  s_d24a3fa45459cf::t_73678c61069d6c 55-62,64-71,73-74
+  s_d24a3fa45459cf::t_629421929cd02e 75-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad25afee1a6d56b245f8e71193738a435051c1f7",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
