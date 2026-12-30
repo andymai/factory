@@ -47,8 +47,18 @@ const ANSWERS = {
       { status: 'queued', display_title: 'Factory worker #12', created_at: '2026-01-04' },
       { status: 'in_progress', display_title: 'Another title', created_at: '2026-01-03' },
       { status: 'completed', display_title: 'Factory worker #3', created_at: '2026-01-02' },
-    ],
+      { conclusion: 'failure', display_title: 'Factory worker #2', created_at: '2026-01-01' },
+      { conclusion: 'startup_failure', display_title: 'Factory', created_at: '2026-01-01' },
+    ].map((run, index) => ({
+      status: 'completed',
+      conclusion: run.status === 'completed' ? 'success' : null,
+      ...run,
+      id: 50 + index,
+      html_url: `https://github.com/o/r/actions/runs/${50 + index}`,
+    })),
   },
+  'actions/runs/53/jobs?': { total_count: 2 },
+  'actions/runs/54/jobs?': { total_count: 0 },
   'pulls?per_page=100': [
     {
       ...ISSUE,
@@ -230,6 +240,12 @@ describe('setOutcome', () => {
   });
 });
 
+const run = (id: number, day: number) => ({
+  id,
+  url: `https://github.com/o/r/actions/runs/${id}`,
+  createdAt: Date.UTC(2026, 0, day),
+});
+
 describe('the requests of the queue', () => {
   it('read the issues with a label, without the words of their authors', () => {
     const state = { isOpen: true, labels: ['bug'], assignees: ['ben'] };
@@ -247,10 +263,18 @@ describe('the requests of the queue', () => {
 
   it('read the runs of the worker', () => {
     expect(withGh().github.workerRuns()).toEqual([
-      { issue: 12, createdAt: Date.parse('2026-01-04'), isActive: true },
-      { issue: null, createdAt: Date.parse('2026-01-03'), isActive: true },
-      { issue: 3, createdAt: Date.parse('2026-01-02'), isActive: false },
+      { ...run(50, 4), issue: 12, isActive: true, isFailed: false },
+      { ...run(51, 3), issue: null, isActive: true, isFailed: false },
+      { ...run(52, 2), issue: 3, isActive: false, isFailed: false },
+      { ...run(53, 1), issue: 2, isActive: false, isFailed: true },
+      { ...run(54, 1), issue: null, isActive: false, isFailed: true },
     ]);
+  });
+
+  it('read if a run has a job', () => {
+    const { github } = withGh();
+    expect(github.hasJob(53)).toBe(true);
+    expect(github.hasJob(54)).toBe(false);
   });
 
   it('read the open pull requests, without the words of their authors', () => {
