@@ -48,6 +48,10 @@ describe('endOfLog', () => {
   it('keeps the end of one line that is too long', () => {
     expect(endOfLog(`${'a'.repeat(20_000)}b`)).toBe(`${'a'.repeat(9_999)}b`);
   });
+
+  it('cuts no character in half', () => {
+    expect(endOfLog(`😀${'a'.repeat(9_999)}`)).toBe('a'.repeat(9_999));
+  });
 });
 
 describe('cutText', () => {

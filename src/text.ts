@@ -16,7 +16,7 @@ export function endOfLog(log: string): string {
   const cleanup = text.indexOf('\nPost job cleanup.', text.lastIndexOf('##[error]'));
   const all = text.slice(0, cleanup === -1 ? undefined : cleanup).trimEnd();
   if (all.length <= MAX_LOG) return all;
-  const end = all.slice(-MAX_LOG);
+  const end = all.slice(-MAX_LOG).replace(/^[\uDC00-\uDFFF]/, '');
   // A half line goes away only when it is short, because a long one can have the reason.
   const firstLine = end.indexOf('\n') + 1;
   return firstLine <= MAX_HALF_LINE ? end.slice(firstLine) : end;
