@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ROOT } from '../test/workflows.ts';
-import { decide, FILES, missingReferences, RULESET, SECRETS, type Found } from './plan.ts';
+import { decide, FILES, missingVariables, RULESET, SECRETS, type Found } from './plan.ts';
 
 const COMPLETE: Found = {
   secrets: SECRETS,
   files: FILES,
+  // GitHub can keep the branch after the merge.
+  setupBranch: { pull: null },
   hasRunnerBranch: true,
   runnerRules: ['required_signatures', ...RULESET.rules.map(({ type }) => type)],
   enabled: 'true',
@@ -14,6 +16,7 @@ const COMPLETE: Found = {
 const NEW: Found = {
   secrets: [],
   files: [],
+  setupBranch: null,
   hasRunnerBranch: false,
   runnerRules: [],
   enabled: null,
@@ -21,12 +24,24 @@ const NEW: Found = {
 const secretSteps = SECRETS.map((name) => ({ kind: 'secret', name }));
 
 describe('decide', () => {
-  it('sets only the secrets before the files are merged, and names the files', () => {
+  it('sets the secrets first, and then opens a pull request with only the missing files', () => {
     const { steps, notes } = decide({ ...NEW, files: FILES.slice(0, 1) });
-    expect(steps).toEqual(secretSteps);
+    expect(steps).toEqual([...secretSteps, { kind: 'pull', files: FILES.slice(1) }]);
     const link = 'https://github.com/settings/personal-access-tokens';
-    const missing = `does not have ${FILES.slice(1).join(', ')}.`;
-    expect(notes).toEqual([link, missing].map((text) => expect.stringContaining(text)));
+    expect(notes).toEqual([link, 'merge it'].map((text) => expect.stringContaining(text)));
+  });
+
+  it.each([
+    ['names the open pull request', 'https://pull', 'https://pull'],
+    ['names the branch when it has no open pull request', null, 'delete the branch'],
+  ])('%s, and opens no second one', (_name, pull, text) => {
+    const { steps, notes } = decide({ ...NEW, secrets: SECRETS, setupBranch: { pull } });
+    expect(steps).toEqual([]);
+    expect(notes).toEqual([expect.stringContaining(text)]);
+  });
+
+  it('sets each secret again only when a person asks for it', () => {
+    expect(decide(COMPLETE, true).steps).toEqual(secretSteps);
   });
 
   it('turns the factory on last, after the files are merged', () => {
@@ -60,12 +75,19 @@ describe('decide', () => {
   );
 });
 
-describe('missingReferences', () => {
+describe('missingVariables', () => {
   it('names each one that the steps need, also one with a secret in place of a reference', () => {
     const env = { CLAUDE_CODE_OAUTH_TOKEN_REF: 'op://a/b/c', FACTORY_PR_TOKEN_REF: 'a-token' };
-    const missing = missingReferences(decide(NEW).steps, env);
-    expect(missing).toEqual(['FACTORY_APP_PRIVATE_KEY_REF', 'FACTORY_PR_TOKEN_REF']);
-    expect(missingReferences([{ kind: 'branch' }], {})).toEqual([]);
+    const missing = missingVariables(decide(NEW).steps, env);
+    expect(missing).toEqual(['FACTORY_APP_PRIVATE_KEY_REF', 'FACTORY_PR_TOKEN_REF', 'FACTORY_APP']);
+    expect(missingVariables([{ kind: 'branch' }], {})).toEqual([]);
+  });
+
+  it('needs the name of the App only for the config', () => {
+    const all = [{ kind: 'pull', files: FILES }] as const;
+    expect(missingVariables(all, { FACTORY_APP: 'ghp_token' })).toEqual(['FACTORY_APP']);
+    expect(missingVariables(all, { FACTORY_APP: 'my-app' })).toEqual([]);
+    expect(missingVariables([{ kind: 'pull', files: FILES.slice(1) }], {})).toEqual([]);
   });
 });
 

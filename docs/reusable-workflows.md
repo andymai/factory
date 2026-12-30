@@ -1,6 +1,6 @@
 # Workflows that a project calls
 
-**Decision.** The factory is a [reusable workflow](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows). A project calls it and keeps only its own settings. The template calls it at a fixed commit. My own projects call it at `main`.
+**Decision.** The factory is a [reusable workflow](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows). A project calls it and keeps only its own settings. The template calls it at a fixed commit. My own projects call it at `main`, which the [setup](project-files.md#setup) does with `--follow-main`.
 
 **Why.** The first version was a folder in one repo. A second project with a copy of that folder must repeat each fix by hand. With one shared repo, a fix goes to one place.
 

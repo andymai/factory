@@ -6,14 +6,21 @@ import { aFolder } from '../test/repo.ts';
 import { ROOT } from '../test/workflows.ts';
 import { FILES, RULESET, SECRETS } from './plan.ts';
 
-const REFERENCES = Object.fromEntries(SECRETS.map((name) => [`${name}_REF`, `op://v/${name}`]));
+const VARIABLES = {
+  ...Object.fromEntries(SECRETS.map((name) => [`${name}_REF`, `op://v/${name}`])),
+  FACTORY_APP: 'my-app',
+};
 
 const GH = `#!/bin/bash
 folder="\${0%/*}"
 echo "gh $*" >> "$folder/log"
 case "$*" in
   'secret set '*) cat > "$folder/in-$3"; exit "$GH_STATUS" ;;
-  *'--input -') cat > "$folder/in-$(basename "$4")" ;;
+  *'--input -') name="$(basename "$4")"; cat > "$folder/in-$name"
+    echo "{\\"sha\\":\\"new-$name\\",\\"html_url\\":\\"https://pull\\"}" ;;
+  'api apps/my-app --jq .id') echo 7 ;;
+  'api users/my-app%5Bbot%5D --jq .id') echo 8 ;;
+  'api users/no-app'*) exit 1 ;;
   *graphql*) jq "\${@: -1}" "$folder/graphql" ;;
   *) jq -r "\${@: -1}" "$folder/$(basename "\${3%\\?*}")" ;;
 esac
@@ -33,18 +40,19 @@ const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
 const COMPLETE: Project = { files: true, rest: true };
 
-function setup(project: Project, args: string[] = [], env: object = REFERENCES) {
+function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const folder = aFolder();
   const { files, rest, admin = true, enabled = 'true' } = project;
   const file = files ? { oid: '1' } : null;
   const repository = {
     viewerCanAdminister: admin,
-    defaultBranchRef: { target: { oid: 'abc' } },
+    defaultBranchRef: { name: 'trunk', target: { oid: 'abc', tree: { oid: 'def' } } },
+    setup: null,
     runner: rest ? { name: 'factory/runner' } : null,
     ...Object.fromEntries(FILES.map((_, index) => [`file${index}`, file])),
   };
   const answers = {
-    graphql: { data: { repository } },
+    graphql: { data: { viewer: { login: 'ann' }, repository } },
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
     variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: enabled }] : [] },
     'factory%2Frunner': rest ? RULESET.rules : RULESET.rules.slice(1),
@@ -70,12 +78,41 @@ function setup(project: Project, args: string[] = [], env: object = REFERENCES) 
 
 describe('setup', () => {
   it('gives each secret to GitHub only through the standard input', () => {
-    const { status, output, log, input, changes } = setup(NEW);
+    const { status, output, log, input } = setup(NEW);
     expect(status).toBe(0);
     for (const name of SECRETS) expect(input(name)).toBe(`hidden\nop://v/${name}`);
-    expect(log + output).not.toContain('hidden');
-    expect(changes.filter((line) => line.includes('POST'))).toEqual([]);
+    const pull = ['trees', 'commits', 'refs', 'pulls'].map(input).join('');
+    expect(log + output + pull).not.toContain('hidden');
     expect(output).toContain('https://github.com/settings/personal-access-tokens');
+  });
+
+  it.each([
+    ['at the fixed commit', [], /worker\.yml@[0-9a-f]{40} /],
+    ['at main with --follow-main', ['--follow-main'], /worker\.yml@main /],
+  ])('opens a pull request that calls the worker %s', (_name, args, call) => {
+    const { output, input, changes } = setup(NEW, args);
+    const { base_tree, tree } = JSON.parse(input('trees'));
+    expect(base_tree).toBe('def');
+    expect(tree.map(({ path }: { path: string }) => path)).toEqual(FILES);
+    const { maintainers, app } = JSON.parse(tree[0].content);
+    expect(maintainers).toEqual(['ann']);
+    expect(app).toEqual({ id: 7, login: 'my-app[bot]', userId: 8 });
+    expect(tree[2].content).toMatch(call);
+    expect(JSON.parse(input('commits'))).toMatchObject({ tree: 'new-trees', parents: ['abc'] });
+    const ref = { ref: 'refs/heads/factory/setup', sha: 'new-commits' };
+    expect(JSON.parse(input('refs'))).toEqual(ref);
+    const pull = JSON.parse(input('pulls'));
+    expect(pull).toMatchObject({ head: 'factory/setup', base: 'trunk' });
+    expect(pull.body).toContain('`requiredChecks`');
+    expect(output).toContain('https://pull');
+    // The branch of the worker, the ruleset and the variable wait for the merge.
+    expect(changes.filter((line) => line.includes('POST'))).toHaveLength(4);
+  });
+
+  it('sets the secrets of a complete project again with --replace-secrets', () => {
+    const { input, changes } = setup(COMPLETE, ['--replace-secrets']);
+    for (const name of SECRETS) expect(input(name)).toBe(`hidden\nop://v/${name}`);
+    expect(changes).toHaveLength(2 * SECRETS.length);
   });
 
   it('makes the branch, the ruleset and the variable after the merge', () => {
@@ -105,10 +142,11 @@ describe('setup', () => {
   });
 
   it.each([
-    ['a reference is missing', NEW, {}, Object.keys(REFERENCES).join(', '), 0],
-    ['the person is no admin', { ...NEW, admin: false }, REFERENCES, 'admin rights', 0],
-    ['1Password has no value', NEW, { ...REFERENCES, EMPTY: '1' }, `value for ${SECRETS[0]}`, 1],
-    ['GitHub refuses it', NEW, { ...REFERENCES, GH_STATUS: '1' }, 'gh failed with status 1.', 2],
+    ['a variable is missing', NEW, {}, Object.keys(VARIABLES).join(', '), 0],
+    ['the App is not there', NEW, { ...VARIABLES, FACTORY_APP: 'no-app' }, 'the App no-app', 0],
+    ['the person is no admin', { ...NEW, admin: false }, VARIABLES, 'admin rights', 0],
+    ['1Password has no value', NEW, { ...VARIABLES, EMPTY: '1' }, `value for ${SECRETS[0]}`, 1],
+    ['GitHub refuses it', NEW, { ...VARIABLES, GH_STATUS: '1' }, 'gh failed with status 1.', 2],
   ])('stops without a secret in the error when %s', (_name, project, env, message, count) => {
     const { status, output, log, changes } = setup(project, [], env);
     expect(status).toBe(1);

@@ -1,12 +1,13 @@
 import { PROJECT_DIR } from '../src/config.ts';
 
 export const SECRETS = ['CLAUDE_CODE_OAUTH_TOKEN', 'FACTORY_APP_PRIVATE_KEY', 'FACTORY_PR_TOKEN'];
-export const FILES = [
-  `${PROJECT_DIR}/config.json`,
-  `${PROJECT_DIR}/notes.md`,
-  '.github/workflows/factory.yml',
-];
+export const CONFIG_FILE = `${PROJECT_DIR}/config.json`;
+export const NOTES_FILE = `${PROJECT_DIR}/notes.md`;
+export const WORKFLOW_FILE = '.github/workflows/factory.yml';
+export const FILES = [CONFIG_FILE, NOTES_FILE, WORKFLOW_FILE];
 export const RUNNER_BRANCH = 'factory/runner';
+/** The branch of the pull request that adds the files. */
+export const SETUP_BRANCH = 'factory/setup';
 export const SWITCH = 'FACTORY_ENABLED';
 
 export const RULESET = {
@@ -22,6 +23,8 @@ export const RULESET = {
 export interface Found {
   readonly secrets: readonly string[];
   readonly files: readonly string[];
+  /** With the link of its open pull request. Null when the branch is not there. */
+  readonly setupBranch: { readonly pull: string | null } | null;
   readonly hasRunnerBranch: boolean;
   /** The types of the active rules for the runner branch, from all rulesets. */
   readonly runnerRules: readonly string[];
@@ -31,6 +34,7 @@ export interface Found {
 
 export type Step =
   | { readonly kind: 'secret'; readonly name: string }
+  | { readonly kind: 'pull'; readonly files: readonly string[] }
   | { readonly kind: 'branch' | 'ruleset' | 'variable' };
 
 export interface Plan {
@@ -39,8 +43,8 @@ export interface Plan {
   readonly notes: readonly string[];
 }
 
-export function decide(found: Found): Plan {
-  const names = SECRETS.filter((name) => !found.secrets.includes(name));
+export function decide(found: Found, replaceSecrets = false): Plan {
+  const names = SECRETS.filter((name) => replaceSecrets || !found.secrets.includes(name));
   const steps: Step[] = names.map((name) => ({ kind: 'secret', name }));
   const notes: string[] = [];
   if (names.includes('FACTORY_PR_TOKEN')) {
@@ -50,8 +54,11 @@ export function decide(found: Found): Plan {
   }
   const files = FILES.filter((path) => !found.files.includes(path));
   if (files.length > 0) {
+    if (found.setupBranch === null) steps.push({ kind: 'pull', files });
     notes.push(
-      `By hand: the default branch does not have ${files.join(', ')}. Copy each one from template/, change its values, and merge it. Then run this command again.`
+      found.setupBranch !== null && found.setupBranch.pull === null
+        ? `By hand: the branch ${SETUP_BRANCH} has no open pull request. Open one, or delete the branch and run this command again.`
+        : `By hand: choose the values that ${found.setupBranch?.pull ?? 'the pull request'} lists, and merge it. Then run this command again.`
     );
     return { steps, notes };
   }
@@ -74,16 +81,27 @@ const TITLES = {
   variable: `Set the variable ${SWITCH} to true`,
 };
 
-export const titleOf = (step: Step): string =>
-  step.kind === 'secret' ? `Set the secret ${step.name}` : TITLES[step.kind];
+export function titleOf(step: Step): string {
+  if (step.kind === 'secret') return `Set the secret ${step.name}`;
+  if (step.kind === 'pull') return `Open a pull request with ${step.files.join(', ')}`;
+  return TITLES[step.kind];
+}
 
 export const referenceOf = (secret: string): string => `${secret}_REF`;
 
+/** Has the name of the App in its link, `https://github.com/apps/<name>`. */
+export const APP_VARIABLE = 'FACTORY_APP';
+
 /**
- * A reference becomes an argument of `op`. So a secret that somebody put there
- * by mistake counts as missing.
+ * Each value becomes an argument of `op` or `gh`. So a secret that somebody put
+ * there by mistake counts as missing.
  */
-export const missingReferences = (steps: readonly Step[], env: NodeJS.ProcessEnv): string[] =>
-  steps
-    .flatMap((step) => (step.kind === 'secret' ? [referenceOf(step.name)] : []))
-    .filter((name) => !env[name]?.startsWith('op://'));
+export const missingVariables = (steps: readonly Step[], env: NodeJS.ProcessEnv): string[] =>
+  steps.flatMap((step) => {
+    if (step.kind === 'secret') {
+      const name = referenceOf(step.name);
+      return env[name]?.startsWith('op://') ? [] : [name];
+    }
+    const needsApp = step.kind === 'pull' && step.files.includes(CONFIG_FILE);
+    return needsApp && !/^[a-z\d-]+$/i.test(env[APP_VARIABLE] ?? '') ? [APP_VARIABLE] : [];
+  });

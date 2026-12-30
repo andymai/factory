@@ -10,13 +10,20 @@ A project has three files. [`template/.github`](../template/.github) has an exam
 
 ## Setup
 
-`npm run setup -- <owner>/<repo>` in a clone of the factory adds the secrets, the branch of the worker, its ruleset and the variable, when the project does not have them yet. It needs Node.js, the [GitHub CLI](https://cli.github.com) with the account of an admin, and the [1Password CLI](https://developer.1password.com/docs/cli/). With `--dry-run`, it only prints the steps.
+`npm run setup -- <owner>/<repo>` in a clone of the factory finds what the project does not have yet, and adds only that. Run it two times: before the project files merge, and after. It needs Node.js, the [GitHub CLI](https://cli.github.com) with the account of an admin, and the [1Password CLI](https://developer.1password.com/docs/cli/). The pull request has a workflow file, so the GitHub CLI also needs the scope `workflow`: `gh auth refresh --scopes workflow`.
+
+| Option              | What it does                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`         | Prints the steps and changes nothing                                                                                |
+| `--follow-main`     | The new `factory.yml` calls the worker at [`main`](reusable-workflows.md). It does not change a file that is there. |
+| `--replace-secrets` | Sets all three secrets again                                                                                        |
 
 - **The secrets** come from 1Password. Give the reference of each one, such as `op://vault/item/field`, in `CLAUDE_CODE_OAUTH_TOKEN_REF`, `FACTORY_APP_PRIVATE_KEY_REF` and `FACTORY_PR_TOKEN_REF`. The command needs only the ones of the secrets that are missing. It always wants `FACTORY_PR_TOKEN`, also when `personAsAuthor` is `false`. Do the steps by hand for a project without this token.
-- **The branch, the ruleset and the variable** come after the three files are on the default branch. You can run the command before that too. It then sets the secrets and names the missing files.
-- **What is there** stays as it is. To set a secret again, delete it first. A factory that you stopped stays off. The command does not look at the secrets and variables of an organization. It adds the ruleset when the active rules for the branch are not complete, and it does not change a ruleset that is there.
+- **The files** come in a pull request from the branch `factory/setup`, with only the ones that are missing. Your account becomes the maintainer. Give the name of the App in `FACTORY_APP`, such as `my-app` for `https://github.com/apps/my-app`. The text of the pull request lists the values that you must still choose.
+- **The branch, the ruleset and the variable** come after the three files are on the default branch.
+- **What is there** stays as it is, except the secrets with `--replace-secrets`. A factory that you stopped stays off. The command does not look at the secrets and variables of an organization. It adds the ruleset when the active rules for the branch are not complete, and it does not change a ruleset that is there.
 
-By hand, add the [secrets](#secrets) first. Then, with the name of your default branch in place of `main`, run `git push origin origin/main:refs/heads/factory/runner`, add the [ruleset](#runner-branch), and run `gh variable set FACTORY_ENABLED --body true`.
+By hand, add the [secrets](#secrets) first. Copy [`template/.github`](../template/.github) into your project, change the values, and merge the files. Then, with the name of your default branch in place of `main`, run `git push origin origin/main:refs/heads/factory/runner`, add the [ruleset](#runner-branch), and run `gh variable set FACTORY_ENABLED --body true`.
 
 ## Settings
 
