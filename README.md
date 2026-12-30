@@ -120,7 +120,7 @@ By design, Factory does not:
 | Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
 | Queue: a label on an issue starts the worker                  | Next: [issue 4](https://github.com/andymai/factory/issues/4) and [issue 8](https://github.com/andymai/factory/issues/8)                                                                                          |
 | Fix rounds: the agent corrects what a review or a check finds | After the queue: [issue 9](https://github.com/andymai/factory/issues/9) and [issue 10](https://github.com/andymai/factory/issues/10)                                                                             |
-| Gate: it decides what each pull request needs next            | After the fix rounds: [issue 11](https://github.com/andymai/factory/issues/11) and [issue 12](https://github.com/andymai/factory/issues/12)                                                                      |
+| Gate: it decides what each pull request needs next            | The [rules](src/gate.ts) are ready, and nothing calls them yet. After the fix rounds: [issue 12](https://github.com/andymai/factory/issues/12)                                                                   |
 | Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |
 
 ## Contributing

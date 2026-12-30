@@ -10,6 +10,7 @@ export const PROJECT_DIR = '.github/factory';
 export const MAX_ADDED_LINES = 400;
 
 const DEFAULT_TURNS = 400;
+const DEFAULT_FIX_ROUNDS = 2;
 
 export interface AppIdentity {
   readonly id: number;
@@ -35,7 +36,14 @@ export interface ProjectConfig {
   readonly refusedText: readonly string[];
   /** Labels that keep an issue away from the factory. */
   readonly holdLabels: readonly string[];
-  readonly limits: { readonly addedLines: number; readonly turns: number };
+  readonly limits: {
+    readonly addedLines: number;
+    readonly turns: number;
+    /** After this many fix rounds, a person takes over a pull request that is not ready. */
+    readonly fixRounds: number;
+    /** A review with a lower score starts a fix round. Null for a project without such a review. */
+    readonly reviewScore: number | null;
+  };
 }
 
 /**
@@ -110,6 +118,12 @@ function count(value: unknown, name: string, fallback?: number): number {
     : fail(`"${name}" must be a positive whole number.`);
 }
 
+function countFromZero(value: unknown, name: string): number {
+  return Number.isInteger(value) && Number(value) >= 0
+    ? Number(value)
+    : fail(`"${name}" must be a whole number of 0 or more.`);
+}
+
 function parseApp(value: unknown): AppIdentity {
   const app = object(value, '"app"', ['id', 'login', 'userId']);
   if (typeof app.login !== 'string' || !/^[\w-]+\[bot\]$/.test(app.login)) {
@@ -127,10 +141,21 @@ function parseNode(value: unknown): string | null {
 }
 
 function parseLimits(value: unknown): ProjectConfig['limits'] {
-  const limits = object(value, '"limits"', ['addedLines', 'turns']);
+  const limits = object(value, '"limits"', ['addedLines', 'turns', 'fixRounds', 'reviewScore']);
   const addedLines = count(limits.addedLines, 'limits.addedLines', MAX_ADDED_LINES);
   if (addedLines > MAX_ADDED_LINES) fail(`"limits.addedLines" can be ${MAX_ADDED_LINES} at most.`);
-  return { addedLines, turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS) };
+  return {
+    addedLines,
+    turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS),
+    fixRounds:
+      limits.fixRounds === undefined
+        ? DEFAULT_FIX_ROUNDS
+        : countFromZero(limits.fixRounds, 'limits.fixRounds'),
+    reviewScore:
+      limits.reviewScore === undefined
+        ? null
+        : countFromZero(limits.reviewScore, 'limits.reviewScore'),
+  };
 }
 
 export function parseConfig(text: string): ProjectConfig {

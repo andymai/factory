@@ -13,7 +13,7 @@ const config = aConfig({
   generatedPaths: ['deps.lock'],
   refusedPaths: ['site.json'],
   refusedText: ['[deploy]'],
-  limits: { addedLines: 250, turns: 60 },
+  limits: { ...aConfig().limits, addedLines: 250, turns: 60 },
 });
 
 const rules = (option: string): string[] =>

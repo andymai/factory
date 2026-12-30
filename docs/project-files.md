@@ -24,9 +24,14 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
 | `holdLabels`     | Labels that keep an issue away from the worker. An assignee does the same.                                       |
-| `limits`         | `addedLines` (400 at most) and `turns` of the agent                                                              |
+| `limits`         | `addedLines` (400 at most) and `turns` of the agent, and `fixRounds` and `reviewScore` of the gate               |
 
 In a path, `*` stands for a part of one name, and `**/` for any folders. A folder covers all files in it.
+
+The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls it yet, so its two limits change nothing today. A project at an older commit of the factory does not know them, and stops at them.
+
+- `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault.
+- `reviewScore` is the lowest score of a review that needs no fix round. When you leave it out, the gate does not look at the review.
 
 ## Notes
 
