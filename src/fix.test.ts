@@ -136,7 +136,12 @@ describe('prepareFix', () => {
     ['one on hold', { pull: { labels: ['feature'] } }, '#7, because it has the feature label.'],
     ['an issue on hold', { issue: { labels: ['feature'] } }, '#5, because it has the feature'],
     ['a closed issue', { issue: { isOpen: false } }, '#5, because it is closed.'],
-    ['the issue of a stranger', { issue: { author: 'stranger' } }, '#5 is not by a trusted'],
+    ['the issue of a stranger', { issue: { author: 'stranger' } }, '#5, because it is not by a'],
+    [
+      'the branch of a fix run',
+      { issue: { isPullRequest: true } },
+      '#5, because it is a pull request.',
+    ],
     ['nothing open', { details: { reviewComments: [] } }, '#7, because it has no open review'],
   ])('does not start on a pull request with %s', (_name, scene, message) => {
     expect(() => prepareScene(scene)).toThrow(message);

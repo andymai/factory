@@ -3,7 +3,7 @@ import { buildBrief } from './brief.ts';
 import type { Project } from './config.ts';
 import { buildFixBrief, refuseFix } from './fix.ts';
 import type { GitHub } from './github.ts';
-import { holdReason, issueOfBranch, refuseWork, type Issue } from './issue.ts';
+import { issueOfBranch, refuseTask, refuseWork, type Issue } from './issue.ts';
 
 export interface Preparation {
   /** The files of `.factory/`, which the agent and its reviewers read. */
@@ -41,7 +41,7 @@ export function prepareFix(
   const details = github.readPull(pull.number);
   stopFor(refuseFix(pull, details, config), pull);
   const issue = github.readIssue(issueOfBranch(details.branch) ?? 0);
-  stopFor(issue.isOpen ? holdReason(issue, config) : 'is closed', issue);
+  stopFor(refuseTask(issue, config), issue);
   const brief = buildFixBrief(pull, details, issue, config);
   stopFor(brief === null ? 'has no open review comment and no comment to read' : null, pull);
   return prepareRun(brief ?? '', project, start);

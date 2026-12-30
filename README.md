@@ -89,7 +89,7 @@ The agent runs code that it wrote, and it reads text from a public site. The fac
 
 | Job     | What runs there                               | What its tokens can do                                                                                          |
 | ------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Work    | The agent, and the scripts of the project     | Read code, issues and pull requests. The Claude account token is for the agent, and its commands do not get it. |
+| Work    | The agent, and the scripts of the project     | Read the code and the issues. The token of the Claude account is for the agent, and its commands do not get it. |
 | Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                   |
 
 From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request, it also gets the reviews of the accounts that the config names. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.

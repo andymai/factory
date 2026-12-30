@@ -6,7 +6,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 | Token                                               | Job     | Who can use it                                        |
 | --------------------------------------------------- | ------- | ----------------------------------------------------- |
-| `GITHUB_TOKEN`, read code, issues and pull requests | Work    | The steps that read the task, and Claude Code         |
+| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the task, and Claude Code         |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                   |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file. |
 | `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. The secret is optional.           |
@@ -17,7 +17,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 - **It does not reach the agent** when another person wrote it. The worker does not start on an issue of another person. It leaves out each comment of another person, and the name too.
 - **It never becomes a command.** The workflow reads the issue in a script, and no `run` line contains text of an issue.
 
-A run can also start with the number of a pull request. The same rules hold for its comments, and two more rules hold:
+A run can also start with the number of a pull request. This works only on a public repo, because the token has no right to read the pull requests of a private one. The same rules hold for the comments, and two more rules hold:
 
 - **The branch** must be in the repo itself, and its name must have the form that the factory gives.
 - **A review** reaches the agent when a maintainer, the App or one of the `reviewers` in the config wrote it. So a project trusts all the text that its `reviewers` write in a review.

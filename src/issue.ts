@@ -59,11 +59,17 @@ export function holdReason(
   return assignee === undefined ? null : `is assigned to ${assignee}`;
 }
 
-/** Completes the same sentence: why the worker must not start on the issue. */
-export function refuseWork(issue: Issue, config: ProjectConfig): string | null {
+/** Completes the same sentence: why the agent must not get the issue as its task. */
+export function refuseTask(issue: Issue, config: ProjectConfig): string | null {
   if (issue.isPullRequest) return 'is a pull request';
   if (!issue.isOpen) return 'is closed';
   if (!isTrusted(issue.author, config)) return 'is not by a trusted author';
-  if (issue.labels.includes(LABELS.prOpen)) return `has the ${LABELS.prOpen} label`;
   return holdReason(issue, config);
+}
+
+/** Completes the same sentence: why the worker must not start on the issue. */
+export function refuseWork(issue: Issue, config: ProjectConfig): string | null {
+  const reason = refuseTask(issue, config);
+  if (reason !== null) return reason;
+  return issue.labels.includes(LABELS.prOpen) ? `has the ${LABELS.prOpen} label` : null;
 }
