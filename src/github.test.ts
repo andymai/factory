@@ -41,6 +41,7 @@ const ANSWERS = {
     { event: 'unlabeled', label: { name: 'factory:running' }, created_at: '2026-01-03T00:00:00Z' },
     { event: 'labeled', label: { name: 'bug' }, created_at: '2026-01-04T00:00:00Z' },
   ],
+  'issues/5 --jq .updated_at': { updated_at: '2026-01-05T00:00:00Z' },
   'factory.yml/runs?branch=factory/runner&': {
     workflow_runs: [
       { status: 'queued', display_title: 'Factory worker #12' },
@@ -187,7 +188,7 @@ describe('the requests of the queue', () => {
   it('read when an issue got its label the last time', () => {
     const { github } = withGh();
     expect(github.labeledAt(5, 'factory:running')).toBe(Date.parse('2026-01-02'));
-    expect(github.labeledAt(5, 'factory:queued')).toBeNull();
+    expect(github.labeledAt(5, 'factory:queued')).toBe(Date.parse('2026-01-05'));
   });
 
   it('read the issues of the runs that did not end', () => {

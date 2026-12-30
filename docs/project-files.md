@@ -38,7 +38,29 @@ The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls
 
 ## Queue
 
-The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. The template does not have it. To use it, call [`queue.yml`](../.github/workflows/queue.yml) from a workflow of the project that starts on `schedule` and on `issues: [labeled]`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
+The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. The template does not have it. To use it, add this workflow and the label `factory:queued`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
+
+```yaml
+name: Factory queue
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  queue:
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+    cache-mode: none
+    uses: andymai/factory/.github/workflows/queue.yml@<commit>
+```
 
 - `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
