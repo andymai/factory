@@ -10,7 +10,7 @@ export const fillConfig = (template: string, maintainer: string, app: AppIdentit
 export const followMain = (workflow: string): string =>
   workflow
     .replace(/@[0-9a-f]{40} #.*$/m, '@main # zizmor: ignore[unpinned-uses]')
-    .replace(/^ {4}permissions:\n/m, '$&      actions: read\n');
+    .replace(/^ {4}permissions:\r?\n/m, '$&      actions: read\n');
 
 /** The text of the pull request. `files` has the content of each file that it adds. */
 export function pullText(files: ReadonlyMap<string, string>): string {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseConfig } from '../src/config.ts';
 import { ROOT } from '../test/workflows.ts';
-import { fillConfig, pullText } from './files.ts';
+import { fillConfig, followMain, pullText } from './files.ts';
 import { FILES } from './plan.ts';
 
 const template = readFileSync(join(ROOT, 'template/.github/factory/config.json'), 'utf8');
@@ -14,6 +14,10 @@ describe('fillConfig', () => {
     const config = parseConfig(fillConfig(template, 'ann', app));
     expect(config).toEqual({ ...parseConfig(template), maintainers: ['ann'], app });
   });
+});
+
+it('followMain adds the right also in a checkout with the line ends of Windows', () => {
+  expect(followMain('    permissions:\r\n')).toContain('      actions: read\n');
 });
 
 describe('pullText', () => {
