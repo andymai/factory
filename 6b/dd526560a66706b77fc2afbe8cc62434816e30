@@ -1,0 +1,21 @@
+.github/factory/notes.md
+  s_d24a3fa45459cf::t_be29df6d7c3435 17-18
+docs/safety.md
+  s_d24a3fa45459cf::t_5215dadaa62586 22-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6bdd526560a66706b77fc2afbe8cc62434816e30",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
