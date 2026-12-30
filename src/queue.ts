@@ -54,6 +54,28 @@ export function planQueue(state: QueueState, config: ProjectConfig, now: number)
   return { release, start, notes };
 }
 
+/** The label that started the queue. Each value is empty when the schedule did it. */
+export interface LabelEvent {
+  readonly issue: string;
+  readonly label: string;
+  readonly sender: string;
+  /** From 2 on, the event is old, and a new run of the issue can work now. */
+  readonly attempt: string;
+}
+
+/**
+ * The issue whose run ends now, or null. Only a label from the App shows it, because a person can
+ * set the same label while a run works.
+ */
+export function finishedIssue(
+  { issue, label, sender, attempt }: LabelEvent,
+  { app }: ProjectConfig
+): number | null {
+  const results: readonly string[] = [LABELS.prOpen, LABELS.blocked, LABELS.failed];
+  const isEnd = attempt === '1' && sender === app.login && results.includes(label);
+  return isEnd ? Number(issue) : null;
+}
+
 export interface QueueServices {
   readonly github: Omit<
     GitHub,
@@ -61,20 +83,23 @@ export interface QueueServices {
   >;
   readonly note: (line: string) => void;
   readonly now: number;
+  /** The issue whose run just gave it a result, or null. That run ends in a few seconds. */
+  readonly finished: number | null;
 }
 
 /** Starts the worker on the next issues of the queue. `base` is the default branch. */
 export function dispatch(
   base: string,
   config: ProjectConfig,
-  { github, note, now }: QueueServices
+  { github, note, now, finished }: QueueServices
 ): void {
   const state: QueueState = {
     queued: github.listIssues(LABELS.queued),
     running: github
       .listIssues(LABELS.running)
+      .filter(({ number }) => number !== finished)
       .map(({ number }) => ({ number, since: github.labeledAt(number, LABELS.running) })),
-    activeRuns: github.activeRuns(),
+    activeRuns: github.activeRuns().filter((issue) => issue === null || issue !== finished),
     failingChecks: github.failingChecks(base),
   };
   const { release, start, notes } = planQueue(state, config, now);
