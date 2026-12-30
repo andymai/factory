@@ -5,13 +5,15 @@ import { matches } from './patterns.ts';
  * The files that decide what CI, the reviewers and the next agent do, in every
  * project. A branch runs its own copy of the workflow files, and an agent that
  * starts on a branch loads the agent settings of that branch. Git attributes
- * can hide a file from the diff that a reviewer reads.
+ * can hide a file from the diff that a reviewer reads, and the code owners
+ * decide who must review it.
  */
 export const ALWAYS_REFUSED: readonly string[] = [
   '.github/',
   '**/.claude/',
   '**/.mcp.json',
   '**/.gitattributes',
+  '**/CODEOWNERS',
   '.factory/',
 ];
 

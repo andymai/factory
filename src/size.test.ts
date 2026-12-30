@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { aConfig } from '../test/fixtures.ts';
 import { aRepo, commitFiles, git } from '../test/repo.ts';
@@ -17,11 +17,21 @@ describe('the size of a change', () => {
     commitFiles(cwd, { 'deps.lock': 100, 'src/x/a.snap': 100, 'docs/api/b/c.md': 100 });
 
     expect(addedLines(git(cwd, ...sizeArgs('main...work', config)))).toBe(7);
-    const command = sizeCommand('main...work', config);
-    const { stdout } = spawnSync('bash', ['-c', command], { cwd, encoding: 'utf8' });
-    expect(addedLines(stdout)).toBe(7);
     expect(addedLines(git(cwd, ...sizeArgs('main...main', config)))).toBe(0);
   });
+
+  it.each(['work', "ann's-work", "a';echo;'b"])(
+    'is a shell command for the branch %j',
+    (branch) => {
+      const cwd = aRepo(['readme.md']);
+      git(cwd, 'switch', '--quiet', '--create', branch);
+      commitFiles(cwd, { 'src/a.ts': 3, 'deps.lock': 100 });
+
+      const command = sizeCommand(`main...${branch}`, config);
+      const shortstat = execFileSync('bash', ['-c', command], { cwd, encoding: 'utf8' });
+      expect(addedLines(shortstat)).toBe(3);
+    }
+  );
 
   it.each([
     [' 1 file changed, 1 insertion(+)\n', 1],

@@ -14,12 +14,12 @@ export const sizeArgs = (
   ...generatedPaths.flatMap(excludePathspecs),
 ];
 
-/** The same count as a command for the agent. No pattern contains a quote, so the quotes hold. */
+const quoted = (arg: string): string =>
+  /^[\w./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", String.raw`'\''`)}'`;
+
+/** The same count as a command for the agent. */
 export const sizeCommand = (range: string, config: Pick<ProjectConfig, 'generatedPaths'>): string =>
-  [
-    'git',
-    ...sizeArgs(range, config).map((arg) => (/^[\w./-]+$/.test(arg) ? arg : `'${arg}'`)),
-  ].join(' ');
+  ['git', ...sizeArgs(range, config)].map(quoted).join(' ');
 
 const SHORTSTAT =
   /^ \d+ files? changed(?:, (?<added>\d+) insertions?\(\+\))?(?:, \d+ deletions?\(-\))?\n?$/;

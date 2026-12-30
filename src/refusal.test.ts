@@ -27,6 +27,8 @@ describe('refuseChange', () => {
     'packages/a/.mcp.json',
     '.gitattributes',
     'src/.gitattributes',
+    'CODEOWNERS',
+    'docs/CODEOWNERS',
     '.factory/result.json',
   ])('refuses "%s" in every project', (path) => {
     expect(refuseChange(change('src/a.ts', path), aConfig())).toContain(`edits \`${path}\`.`);
