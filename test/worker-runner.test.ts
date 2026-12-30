@@ -29,7 +29,13 @@ function installFactory(owner: string, mode: number) {
       'for folder in / /usr /usr/lib ',
       `chmod ${mode.toString(8)} ${lib}/factory/src ${lib}/factory\nfor folder in `
     );
-  const PATH = `${programs({ sudo: 'exec "$@"', stat: `echo ${owner}` })}:${process.env.PATH}`;
+  const standIns = programs({
+    sudo: 'exec "$@"',
+    stat: `echo ${owner}`,
+    // The step copies this file. The real one has more than 100 MB, and a slow disk needs seconds for it.
+    node: `exec '${process.execPath.replaceAll("'", String.raw`'\''`)}' "$@"`,
+  });
+  const PATH = `${standIns}:${process.env.PATH}`;
   const { status, stdout } = runScript(script, cwd, { PATH });
   const session = spawnSync(`${lib}/factory/node`, [`${lib}/factory/src/main.ts`, 'session'], {
     env: { EXECUTION_FILE: 'none' },
