@@ -24,7 +24,7 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `generatedPaths` | Files that a tool writes. Their lines do not count for the size.                                                 |
 | `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
-| `holdLabels`     | Labels that keep an issue away from the worker. An assignee does the same.                                       |
+| `holdLabels`     | Labels that keep an issue or a pull request away from the worker. An assignee does the same.                     |
 | `limits`         | `addedLines` (400 at most) and `turns` of the agent, and `fixRounds` and `reviewScore` of the gate               |
 
 A project at an older commit of the factory does not know `reviewers`, and stops at it. The App itself cannot be a reviewer, because its comment counts as the answer to a finding.

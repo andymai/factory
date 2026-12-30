@@ -19,8 +19,9 @@ const COMMENTS = [
   { user: null, body: null, created_at: '2026-01-03' },
 ];
 const REVIEWS = [
-  { user: { login: 'ann' }, body: 'Good.', submitted_at: '2026-01-02' },
+  { user: { login: 'ann' }, body: 'Good.', submitted_at: '2026-01-02', state: 'APPROVED' },
   { user: { login: 'ann' }, body: '', submitted_at: '2026-01-03' },
+  { user: { login: 'ann' }, body: 'Bad.', submitted_at: '2026-01-04', state: 'DISMISSED' },
 ];
 const LINE_COMMENTS = [
   { ...COMMENTS[0], id: 1, path: 'a.ts', line: 3 },
@@ -98,7 +99,7 @@ describe('readPull', () => {
     expect(withGh().github.readPull(7)).toEqual({
       branch: 'factory/issue-5-1-1',
       isFork: false,
-      reviews: [{ author: 'ann', body: 'Good.', createdAt: '2026-01-02' }],
+      reviews: [{ author: 'ann', body: 'Good.', createdAt: '2026-01-02', state: 'APPROVED' }],
       reviewComments: [
         { ...place, id: 1, replyTo: null, line: 3, author: 'ann', body: 'Yes.\nNow.' },
         {

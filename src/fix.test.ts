@@ -135,6 +135,7 @@ describe('prepareFix', () => {
     ['a closed one', { pull: { isOpen: false } }, '#7, because it is closed.'],
     ['one on hold', { pull: { labels: ['feature'] } }, '#7, because it has the feature label.'],
     ['an issue on hold', { issue: { labels: ['feature'] } }, '#5, because it has the feature'],
+    ['a closed issue', { issue: { isOpen: false } }, '#5, because it is closed.'],
     ['the issue of a stranger', { issue: { author: 'stranger' } }, '#5 is not by a trusted'],
     ['nothing open', { details: { reviewComments: [] } }, '#7, because it has no open review'],
   ])('does not start on a pull request with %s', (_name, scene, message) => {

@@ -41,7 +41,7 @@ export function prepareFix(
   const details = github.readPull(pull.number);
   stopFor(refuseFix(pull, details, config), pull);
   const issue = github.readIssue(issueOfBranch(details.branch) ?? 0);
-  stopFor(holdReason(issue, config), issue);
+  stopFor(issue.isOpen ? holdReason(issue, config) : 'is closed', issue);
   const brief = buildFixBrief(pull, details, issue, config);
   stopFor(brief === null ? 'has no open review comment and no comment to read' : null, pull);
   return prepareRun(brief ?? '', project, start);

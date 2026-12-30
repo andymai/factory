@@ -36,6 +36,8 @@ interface RestPull {
   readonly base: { readonly repo: { readonly id: number } };
 }
 
+type Review = Comment & { readonly state: string };
+
 export interface GitHubOptions {
   readonly repo: string;
   /** The owner of this token becomes the author of the pull requests. Without it, the App does. */
@@ -100,12 +102,12 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     readPull: (number) => {
       const path = `pulls/${number}`;
       const { head, base } = JSON.parse(api([`repos/${repo}/${path}`])) as RestPull;
-      const reviews = readAll<Comment>(`${path}/reviews`, 'createdAt: .submitted_at');
+      const reviews = readAll<Review>(`${path}/reviews`, 'createdAt: .submitted_at, state');
       return {
         branch: head.ref,
         isFork: head.repo?.id !== base.repo.id,
         // A review that only has comments on lines gives an empty text.
-        reviews: reviews.filter(({ body }) => body.trim() !== ''),
+        reviews: reviews.filter(({ body, state }) => body.trim() !== '' && state !== 'DISMISSED'),
         reviewComments: readAll(
           `${path}/comments`,
           'createdAt: .created_at, id, replyTo: .in_reply_to_id, path, line'
