@@ -22,15 +22,17 @@ I built the first version inside [gridfinity-layout-tool](https://github.com/and
 - **Two more agents** review the diff before the run ends. They get the issue, the notes and the change, but not the reasons of the first agent. When a review fails, the run goes on, and the pull request says that the review is missing.
 - **The publish job** refuses a change that a person must make, such as a change to CI. It also refuses a change with 400 added lines or more.
 
-After the agent ran, the issue has one of these labels:
+Labels say where an issue is. A person gives the first one. The factory gives the other ones, and then takes away the old one:
 
 | Label             | What it says                                                          |
 | ----------------- | --------------------------------------------------------------------- |
+| `factory:queued`  | It waits for the [queue](docs/project-files.md#queue).                |
+| `factory:running` | The queue started the worker on it.                                   |
 | `factory:pr-open` | The pull request is open.                                             |
 | `factory:blocked` | The agent asks a question in a comment. Answer it, and start again.   |
 | `factory:failed`  | There is no pull request. A comment gives the reason and the run log. |
 
-The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run.
+The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run or of the queue.
 
 ## Quick Start
 
@@ -90,6 +92,7 @@ The agent runs code that it wrote, and it reads text from a public site. The fac
 | Job     | What runs there                               | What its tokens can do                                                                                          |
 | ------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Work    | The agent, and the scripts of the project     | Read the code and the issues. The token of the Claude account is for the agent, and its commands do not get it. |
+| Queue   | Only the code of the factory                  | Start workflows, and write issues. They cannot change the code.                                                 |
 | Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                   |
 
 From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request, it also gets the reviews of the accounts that the config names. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.
@@ -118,7 +121,7 @@ By design, Factory does not:
 | Part                                                          | State                                                                                                                                                                                                            |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
-| Queue: a label on an issue starts the worker                  | Next: [issue 4](https://github.com/andymai/factory/issues/4) and [issue 8](https://github.com/andymai/factory/issues/8)                                                                                          |
+| Queue: a label on an issue starts the worker                  | Ready in this repo. The template does not have it. Next: [issue 8](https://github.com/andymai/factory/issues/8)                                                                                                  |
 | Fix rounds: the agent corrects what a review or a check finds | The [brief](src/fix.ts) has the comments. Next: the logs of failed checks, and the push to the pull request in [issue 10](https://github.com/andymai/factory/issues/10)                                          |
 | Gate: it decides what each pull request needs next            | The [rules](src/gate.ts) are ready, and nothing calls them yet. After the fix rounds: [issue 12](https://github.com/andymai/factory/issues/12)                                                                   |
 | Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |

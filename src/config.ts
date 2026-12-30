@@ -10,6 +10,7 @@ export const PROJECT_DIR = '.github/factory';
 export const MAX_ADDED_LINES = 400;
 
 const DEFAULT_TURNS = 400;
+const DEFAULT_WORKERS = 1;
 const DEFAULT_FIX_ROUNDS = 2;
 
 export interface AppIdentity {
@@ -41,6 +42,8 @@ export interface ProjectConfig {
   readonly limits: {
     readonly addedLines: number;
     readonly turns: number;
+    /** The queue starts no more runs of the worker than this at the same time. */
+    readonly workers: number;
     /** After this many fix rounds, a person takes over a pull request that is not ready. */
     readonly fixRounds: number;
     /** A review with a lower score starts a fix round. Null for a project without such a review. */
@@ -144,12 +147,14 @@ function parseNode(value: unknown): string | null {
 }
 
 function parseLimits(value: unknown): ProjectConfig['limits'] {
-  const limits = object(value, '"limits"', ['addedLines', 'turns', 'fixRounds', 'reviewScore']);
+  const keys = ['addedLines', 'turns', 'workers', 'fixRounds', 'reviewScore'];
+  const limits = object(value, '"limits"', keys);
   const addedLines = count(limits.addedLines, 'limits.addedLines', MAX_ADDED_LINES);
   if (addedLines > MAX_ADDED_LINES) fail(`"limits.addedLines" can be ${MAX_ADDED_LINES} at most.`);
   return {
     addedLines,
     turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS),
+    workers: count(limits.workers, 'limits.workers', DEFAULT_WORKERS),
     fixRounds:
       limits.fixRounds === undefined
         ? DEFAULT_FIX_ROUNDS

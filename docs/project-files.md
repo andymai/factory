@@ -25,7 +25,7 @@ The factory stops at an unknown key, so a spelling error does not turn off a rul
 | `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
 | `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
 | `holdLabels`     | Labels that keep an issue or a pull request away from the worker. An assignee does the same.                     |
-| `limits`         | `addedLines` (400 at most) and `turns` of the agent, and `fixRounds` and `reviewScore` of the gate               |
+| `limits`         | `addedLines` (400 at most), `turns`, `workers` of the queue, and `fixRounds` and `reviewScore` of the gate       |
 
 A project at an older commit of the factory does not know `reviewers`, and stops at it. The App itself cannot be a reviewer, because its comment counts as the answer to a finding.
 
@@ -35,6 +35,16 @@ The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls
 
 - `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault.
 - `reviewScore` is the lowest score of a review that needs no fix round. When you leave it out, the gate does not look at the review.
+
+## Queue
+
+The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. The template does not have it. To use it, call [`queue.yml`](../.github/workflows/queue.yml) from a workflow of the project that starts on `schedule` and on `issues: [labeled]`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
+
+- `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
+- It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
+- An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.
+- When a run ends without a result, its issue loses `factory:running` after 130 minutes. Until then, it keeps its place. To try again, give it `factory:queued`.
+- Keep the `run-name` of the template, because the queue reads the number of the issue from it.
 
 ## Notes
 

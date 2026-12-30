@@ -19,8 +19,16 @@ export interface Issue {
   readonly comments: readonly Comment[];
 }
 
-/** How a run of the worker ended, as a label on the issue. */
+/** What decides if the worker may start. It has no words of the author. */
+export type IssueState = Pick<
+  Issue,
+  'number' | 'author' | 'isOpen' | 'isPullRequest' | 'labels' | 'assignees'
+>;
+
+/** Where an issue is in the factory. When the factory gives one label, it takes away the others. */
 export const LABELS = {
+  queued: 'factory:queued',
+  running: 'factory:running',
   prOpen: 'factory:pr-open',
   blocked: 'factory:blocked',
   failed: 'factory:failed',
@@ -60,7 +68,7 @@ export function holdReason(
 }
 
 /** Completes the same sentence: why the agent must not get the issue as its task. */
-export function refuseTask(issue: Issue, config: ProjectConfig): string | null {
+export function refuseTask(issue: IssueState, config: ProjectConfig): string | null {
   if (issue.isPullRequest) return 'is a pull request';
   if (!issue.isOpen) return 'is closed';
   if (!isTrusted(issue.author, config)) return 'is not by a trusted author';
@@ -68,7 +76,7 @@ export function refuseTask(issue: Issue, config: ProjectConfig): string | null {
 }
 
 /** Completes the same sentence: why the worker must not start on the issue. */
-export function refuseWork(issue: Issue, config: ProjectConfig): string | null {
+export function refuseWork(issue: IssueState, config: ProjectConfig): string | null {
   const reason = refuseTask(issue, config);
   if (reason !== null) return reason;
   return issue.labels.includes(LABELS.prOpen) ? `has the ${LABELS.prOpen} label` : null;
