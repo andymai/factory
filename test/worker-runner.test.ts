@@ -4,9 +4,16 @@ import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { aFolder, aRepo, commitFiles, git } from './repo.ts';
 import { programs, runScript, scriptOf, workerJob } from './steps.ts';
-import { ROOT } from './workflows.ts';
+import { readWorkflow, ROOT } from './workflows.ts';
 
 const work = workerJob('work');
+
+describe('the worker', () => {
+  it('takes the number of the issue as text', () => {
+    const call = readWorkflow('.github/workflows/worker.yml').on?.workflow_call;
+    expect(call?.inputs.issue).toMatchObject({ required: true, type: 'string' });
+  });
+});
 
 describe('the work job', () => {
   it('runs only on the branch whose cache main never restores, and only reads caches', () => {
