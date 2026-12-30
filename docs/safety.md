@@ -7,7 +7,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 | Token                                               | Job     | Who can use it                                         |
 | --------------------------------------------------- | ------- | ------------------------------------------------------ |
 | `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.   |
-| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the task, and Claude Code          |
+| `GITHUB_TOKEN`, read actions, contents and issues   | Work    | The steps that read the task, and Claude Code          |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                    |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file.  |
 | `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. Optional without `personAsAuthor`. |
@@ -22,7 +22,7 @@ A run can also start with the number of a pull request. This works only on a pub
 
 - **The branch** must be in the repo itself, and its name must have the form that the factory gives.
 - **A review** reaches the agent when a maintainer, the App or one of the `reviewers` in the config wrote it. So a project trusts the text that its `reviewers` write in a review. A stranger can ask a review bot a question, so the answers of the `reviewers` in a thread stay out. If your review service can ignore strangers, turn that on, because a stranger can also change its next review.
-- **The log of a check** reaches the agent when the check is one of the `requiredChecks`, it failed, and only maintainers or the App started its run. In all other cases, the agent gets at most the name of the required check. A log shows all that the scripts of the project print. So a required check must not print text of strangers, such as the comments of a pull request. GitHub can refuse the log to a token without the right `actions: read`, which the worker does not ask for yet. The agent then gets only the name.
+- **The log of a check** reaches the agent when the check is one of the `requiredChecks`, it failed, and only maintainers or the App started its run. In all other cases, the agent gets at most the name of the required check. A log shows all that the scripts of the project print. So a required check must not print text of strangers, such as the comments of a pull request. The work job has the right `actions: read` for this, so its agent can also read the logs of other runs.
 
 ## Which test proves each property
 
