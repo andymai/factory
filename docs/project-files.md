@@ -35,12 +35,12 @@ The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls
 
 ## Queue
 
-The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. It needs its own workflow, which the template does not have yet.
+The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. It needs its own workflow, which the template does not have yet. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
 
 - `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
-- An issue that the worker must not start on stays in the queue. The log of the queue gives the reason.
-- When a run ends without a result, its issue loses `factory:running` after 130 minutes. To try again, give it `factory:queued`.
+- An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.
+- When a run ends without a result, its issue loses `factory:running` after 130 minutes. Until then, it keeps its place. To try again, give it `factory:queued`.
 - Keep the `run-name` of the template, because the queue reads the number of the issue from it.
 
 ## Notes

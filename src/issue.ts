@@ -25,7 +25,7 @@ export type IssueState = Pick<
   'number' | 'author' | 'isOpen' | 'isPullRequest' | 'labels' | 'assignees'
 >;
 
-/** Where an issue is in the factory. It has one of these labels at a time. */
+/** Where an issue is in the factory. When the factory gives one label, it takes away the others. */
 export const LABELS = {
   queued: 'factory:queued',
   running: 'factory:running',

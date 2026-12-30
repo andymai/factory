@@ -22,7 +22,7 @@ I built the first version inside [gridfinity-layout-tool](https://github.com/and
 - **Two more agents** review the diff before the run ends. They get the issue, the notes and the change, but not the reasons of the first agent. When a review fails, the run goes on, and the pull request says that the review is missing.
 - **The publish job** refuses a change that a person must make, such as a change to CI. It also refuses a change with 400 added lines or more.
 
-One of these labels says where an issue is. A person gives the first one, and the factory gives the other ones:
+Labels say where an issue is. A person gives the first one. The factory gives the other ones, and then takes away the old one:
 
 | Label             | What it says                                                          |
 | ----------------- | --------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ One of these labels says where an issue is. A person gives the first one, and th
 | `factory:blocked` | The agent asks a question in a comment. Answer it, and start again.   |
 | `factory:failed`  | There is no pull request. A comment gives the reason and the run log. |
 
-The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run.
+The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run or of the queue.
 
 ## Quick Start
 
@@ -121,7 +121,7 @@ By design, Factory does not:
 | Part                                                          | State                                                                                                                                                                                                            |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
-| Queue: a label on an issue starts the worker                  | The [code](src/queue.ts) is ready, and a project needs its workflow. Next: [issue 8](https://github.com/andymai/factory/issues/8)                                                                                |
+| Queue: a label on an issue starts the worker                  | The [code](src/queue.ts) is ready. A person must add its workflow, and let the worker accept its runs. Next: [issue 8](https://github.com/andymai/factory/issues/8)                                              |
 | Fix rounds: the agent corrects what a review or a check finds | After the queue: [issue 9](https://github.com/andymai/factory/issues/9) and [issue 10](https://github.com/andymai/factory/issues/10)                                                                             |
 | Gate: it decides what each pull request needs next            | The [rules](src/gate.ts) are ready, and nothing calls them yet. After the fix rounds: [issue 12](https://github.com/andymai/factory/issues/12)                                                                   |
 | Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |
