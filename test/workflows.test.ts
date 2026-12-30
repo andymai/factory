@@ -4,6 +4,12 @@ import { canWrite, readWorkflow, workflowFiles } from './workflows.ts';
 /** The only call that follows a branch. docs/reusable-workflows.md gives the reason. */
 const OWN_WORKER = 'andymai/factory/.github/workflows/worker.yml@main';
 
+/** The App cannot start a workflow, so the queue does it with the token of its own job. */
+const QUEUE = '.github/workflows/queue.yml';
+const QUEUE_RIGHTS = {
+  dispatch: { actions: 'write', checks: 'read', contents: 'read', issues: 'write' },
+};
+
 describe.each(workflowFiles)('%s', (path) => {
   const { permissions, jobs } = readWorkflow(path);
   const ownJobs = Object.entries(jobs).filter(([, job]) => job.uses === undefined);
@@ -12,9 +18,10 @@ describe.each(workflowFiles)('%s', (path) => {
     expect(permissions).toEqual({ contents: 'read' });
   });
 
-  it('has no job that gives itself a token that can write', () => {
+  it('has no job that gives itself a token that can write, except the queue', () => {
     const writers = Object.entries(jobs).filter(([, job]) => canWrite(job.permissions));
-    expect(writers.map(([name]) => name)).toEqual([]);
+    const rights = Object.fromEntries(writers.map(([name, job]) => [name, job.permissions]));
+    expect(rights).toEqual(path === QUEUE ? QUEUE_RIGHTS : {});
   });
 
   it('pins each action to a full commit SHA', () => {

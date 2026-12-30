@@ -6,6 +6,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 | Token                                               | Job     | Who can use it                                        |
 | --------------------------------------------------- | ------- | ----------------------------------------------------- |
+| `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.  |
 | `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the issue, and Claude Code        |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                   |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file. |
@@ -22,7 +23,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 | Property                                                                                                                                       | Test                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | From an issue, only text of trusted authors reaches the agent                                                                                  | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
-| No job gives itself a token that can write, and each action has a fixed commit. Only the call of this repo to its own worker follows a branch. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
+| Only the job of the queue gives itself a token that can write. Each action has a fixed commit, except the call of this repo to its own worker. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
 | Only the agent step gets the Claude token, and the agent's commands do not get it                                                              | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
 | The agent does not run without its isolation, or while one of four known ways leads out of it                                                  | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
 | The scripts after the agent use no program or setting that it could change, and no step after it holds a secret                                | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |

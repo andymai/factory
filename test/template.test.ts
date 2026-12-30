@@ -29,6 +29,7 @@ describe('the files that a project copies', () => {
     expect(config.limits).toEqual({
       addedLines: 400,
       turns: 400,
+      workers: 1,
       fixRounds: 2,
       reviewScore: null,
     });

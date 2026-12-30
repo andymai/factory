@@ -1,5 +1,9 @@
 import { run } from './command.ts';
-import { LABELS, type Issue } from './issue.ts';
+import { LABELS, type Issue, type IssueState } from './issue.ts';
+
+/** The names that `template/.github/workflows/factory.yml` gives to each project. */
+const WORKER_FILE = 'factory.yml';
+const WORKER_BRANCH = 'factory/runner';
 
 export interface NewPull {
   readonly title: string;
@@ -10,8 +14,18 @@ export interface NewPull {
 
 export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
-  /** Gives the issue this outcome label and takes away the other ones. */
+  /** All issues with the label, also the closed ones. */
+  readonly listIssues: (label: string) => readonly IssueState[];
+  /** When the issue got the label the last time, in milliseconds, or 0 when GitHub does not say. */
+  readonly labeledAt: (issue: number, label: string) => number;
+  /** The issue of each run of the worker that did not end, or null when its title names none. */
+  readonly activeRuns: () => readonly (number | null)[];
+  /** Names of the checks that fail on the newest commit of the branch. */
+  readonly failingChecks: (branch: string) => readonly string[];
+  readonly startWorker: (issue: number) => void;
+  /** Gives the issue this label of the factory and takes away the other ones. */
   readonly setOutcome: (issue: Pick<Issue, 'number' | 'labels'>, label: string) => void;
+  readonly removeLabel: (issue: number, label: string) => void;
   readonly comment: (issue: number, body: string) => void;
   readonly openPull: (pull: NewPull) => number;
 }
@@ -40,21 +54,39 @@ const api = (args: readonly string[], token?: string): string =>
     env: token === undefined ? process.env : { ...process.env, GH_TOKEN: token },
   });
 
+/** Gives each line that the filter writes, from all pages unless `pages` is empty. */
+const lines = (path: string, filter: string, pages = ['--paginate']): string[] =>
+  api([...pages, path, '--jq', filter])
+    .split('\n')
+    .filter(Boolean);
+
+const stateOf = (issue: RestIssue): IssueState => ({
+  number: issue.number,
+  author: issue.user?.login ?? '',
+  isOpen: issue.state === 'open',
+  isPullRequest: issue.pull_request !== undefined,
+  labels: issue.labels.map(({ name }) => name),
+  assignees: issue.assignees.map(({ login }) => login),
+});
+
 /**
  * Uses the GitHub CLI, which reads the App's token from `GH_TOKEN`. The API can
  * leave out the user of a deleted account, and an empty name is never trusted.
  */
 export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub {
   const readComments = (issue: number): Issue['comments'] =>
-    api([
-      '--paginate',
+    lines(
       `repos/${repo}/issues/${issue}/comments?per_page=100`,
-      '--jq',
-      '.[] | {author: (.user.login // ""), body: (.body // ""), createdAt: .created_at} | tojson',
-    ])
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as Issue['comments'][number]);
+      '.[] | {author: (.user.login // ""), body: (.body // ""), createdAt: .created_at} | tojson'
+    ).map((line) => JSON.parse(line) as Issue['comments'][number]);
+
+  const removeLabel = (issue: number, label: string): void => {
+    try {
+      api(['-X', 'DELETE', `repos/${repo}/issues/${issue}/labels/${encodeURIComponent(label)}`]);
+    } catch {
+      note(`GitHub did not remove the label ${label}.`);
+    }
+  };
 
   const create = ({ title, body, head, base }: NewPull, token?: string): number => {
     const fields = Object.entries({ title, body, head, base });
@@ -76,30 +108,45 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     readIssue: (number) => {
       const issue = JSON.parse(api([`repos/${repo}/issues/${number}`])) as RestIssue;
       return {
-        number: issue.number,
+        ...stateOf(issue),
         title: issue.title,
         body: issue.body ?? '',
         url: issue.html_url,
-        author: issue.user?.login ?? '',
-        isOpen: issue.state === 'open',
-        isPullRequest: issue.pull_request !== undefined,
-        labels: issue.labels.map(({ name }) => name),
-        assignees: issue.assignees.map(({ login }) => login),
         comments: readComments(number),
       };
     },
-    setOutcome: ({ number, labels }, label) => {
-      const path = `repos/${repo}/issues/${number}/labels`;
-      api([path, '-f', `labels[]=${label}`]);
-      const old = Object.values(LABELS).filter((name) => name !== label && labels.includes(name));
-      for (const name of old) {
-        try {
-          api(['-X', 'DELETE', `${path}/${encodeURIComponent(name)}`]);
-        } catch {
-          note(`GitHub did not remove the label ${name}.`);
-        }
-      }
+    listIssues: (label) =>
+      lines(
+        `repos/${repo}/issues?state=all&labels=${encodeURIComponent(label)}&per_page=100`,
+        '.[] | del(.title, .body) | tojson'
+      ).map((line) => stateOf(JSON.parse(line) as RestIssue)),
+    labeledAt: (issue, label) => {
+      const isLabel = `.event == "labeled" and .label.name == ${JSON.stringify(label)}`;
+      const path = `repos/${repo}/issues/${issue}/events?per_page=100`;
+      const times = lines(path, `.[] | select(${isLabel}) | .created_at`);
+      return Math.max(0, ...times.map((time) => Date.parse(time)));
     },
+    activeRuns: () => {
+      // The newest 100 runs are enough, because a run has a time limit.
+      const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/runs?branch=${WORKER_BRANCH}&per_page=100`;
+      const filter = '.workflow_runs[] | select(.status != "completed") | .display_title | tojson';
+      return lines(path, filter, []).map((title) => Number(/#(\d+)"$/.exec(title)?.[1]) || null);
+    },
+    failingChecks: (branch) =>
+      lines(
+        `repos/${repo}/commits/${encodeURIComponent(branch)}/check-runs?per_page=100`,
+        '.check_runs[] | select(.conclusion | IN("failure", "timed_out", "startup_failure")) | .name'
+      ),
+    startWorker: (issue) => {
+      const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/dispatches`;
+      api([path, '-f', `ref=${WORKER_BRANCH}`, '-f', `inputs[issue]=${issue}`]);
+    },
+    setOutcome: ({ number, labels }, label) => {
+      api([`repos/${repo}/issues/${number}/labels`, '-f', `labels[]=${label}`]);
+      const old = Object.values(LABELS).filter((name) => name !== label && labels.includes(name));
+      for (const name of old) removeLabel(number, name);
+    },
+    removeLabel,
     comment: (issue, body) => {
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
     },
