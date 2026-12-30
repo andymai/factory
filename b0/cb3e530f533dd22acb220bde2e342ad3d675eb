@@ -1,0 +1,19 @@
+.github/workflows/ways-to-root.yml
+  s_01efaecd3158e0::t_2f488ff7f33f72 5-6,10,14-17,20-31,36-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b0cb3e530f533dd22acb220bde2e342ad3d675eb",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
