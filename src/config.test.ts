@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_ADDED_LINES, parseConfig } from './config.ts';
+
+const APP = { id: 1, login: 'builder[bot]', userId: 2 };
+const MINIMAL = { maintainers: ['ann'], app: APP };
+const parse = (extra: object) => parseConfig(JSON.stringify({ ...MINIMAL, ...extra }));
+
+describe('parseConfig', () => {
+  it('needs only the maintainers and the App', () => {
+    expect(parse({})).toEqual({
+      ...MINIMAL,
+      node: null,
+      setup: [],
+      commands: [],
+      requiredChecks: [],
+      generatedPaths: [],
+      refusedPaths: [],
+      refusedText: [],
+      holdLabels: [],
+      limits: { addedLines: MAX_ADDED_LINES, turns: 400 },
+    });
+  });
+
+  it('reads each setting of a project', () => {
+    const settings = {
+      node: '24',
+      setup: ['make deps && make fonts'],
+      commands: ['make test', 'cargo clippy'],
+      requiredChecks: ['Build'],
+      generatedPaths: ['Cargo.lock', '**/*.snap'],
+      refusedPaths: ['deploy/', 'site.json'],
+      refusedText: ['[deploy]'],
+      holdLabels: ['needs-design'],
+      limits: { addedLines: 200, turns: 50 },
+    };
+    expect(parse(settings)).toEqual({ ...MINIMAL, ...settings });
+  });
+
+  it.each([
+    ['no maintainers', { maintainers: [] }, '"maintainers" must name at least one person'],
+    ['a bot as a maintainer', { maintainers: ['x[bot]'] }, '"maintainers" has an entry'],
+    ['no App', { app: undefined }, '"app" must be an object'],
+    ['a person as the App', { app: { ...APP, login: 'ann' } }, '"app.login" must be the bot'],
+    ['a key with a spelling mistake', { refusedPath: ['x'] }, 'unknown key "refusedPath"'],
+    ['a list that is a string', { setup: 'make' }, '"setup" must be a list'],
+    ['a limit above the maximum', { limits: { addedLines: 401 } }, 'can be 400 at most'],
+    ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
+    ['a limit that is null', { limits: { turns: null } }, '"limits.turns" must be a positive'],
+    ['limits that are null', { limits: null }, '"limits" must be an object'],
+    ['a version with a command', { node: '24; curl x' }, '"node" must be a version'],
+    ['a version without quotes', { node: 20.1 }, '"node" must be a version in quotes'],
+  ])('refuses %s', (_name, extra, message) => {
+    expect(() => parse(extra)).toThrow(message);
+  });
+
+  it('refuses a file that is not JSON', () => {
+    expect(() => parseConfig('{')).toThrow('.github/factory/config.json: the file is not valid');
+  });
+
+  it.each([
+    'bash',
+    '/bin/bash',
+    'Bash',
+    './bin/sh x',
+    'node',
+    'python3.12 x.py',
+    'curl',
+    'pwsh x.ps1',
+    'java Check.java',
+    'socat',
+    'gh api',
+    'git push',
+    'npx tool',
+    'env A=1 x',
+    'A=1 make',
+    'timeout 5 bash',
+  ])('does not let the agent run "%s"', (command) => {
+    expect(() => parse({ commands: [command] })).toThrow('must not allow');
+  });
+
+  it.each(['make test', './gradlew check', 'cargo test', 'go vet'])('allows "%s"', (command) => {
+    expect(parse({ commands: [command] }).commands).toEqual([command]);
+  });
+
+  it.each(['make,Bash(curl', 'make" --model x', 'make; ls', 'make $(ls)', 'a | b', ''])(
+    'refuses a command that could change the allow list: %j',
+    (command) => {
+      expect(() => parse({ commands: [command] })).toThrow('"commands" has an entry');
+    }
+  );
+
+  it.each(['generatedPaths', 'refusedPaths'])('refuses a bad pattern in "%s"', (name) => {
+    expect(() => parse({ [name]: ["a' b"] })).toThrow(`"${name}" has an entry`);
+  });
+});
