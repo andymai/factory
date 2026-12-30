@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { aFolder, aRepo, commitFiles, git } from './repo.ts';
-import { programs, runScript, scriptOf, workerJob } from './steps.ts';
+import { programs, runScript, scriptOf, stepsOf, workerJob } from './steps.ts';
 import { readWorkflow, ROOT } from './workflows.ts';
 
 const work = workerJob('work');
@@ -122,6 +122,37 @@ describe('the work branch', () => {
     expect(runScript(scriptOf(work, 'Start the work branch'), cwd, env).status).toBe(0);
     commitFiles(cwd, { 'b.ts': 1 });
     expect(git(cwd, 'log', '--oneline', 'main..factory/issue-5-1-1')).toContain('a commit');
+  });
+
+  it.each([
+    ['at the last commit of the pull request in a fix round', 'pull'],
+    ['at the default branch for an issue', 'main'],
+  ])('starts %s', (_name, from) => {
+    const cwd = aRepo(['a.ts']);
+    git(cwd, 'switch', '--quiet', '--create', 'pull');
+    commitFiles(cwd, { 'b.ts': 1 });
+    git(cwd, 'switch', '--quiet', 'main');
+    const start = git(cwd, 'rev-parse', from).trim();
+    const PATH = `${programs({ install: ':' })}:${process.env.PATH}`;
+    const env = {
+      PATH,
+      HOME: aFolder(),
+      BRANCH: 'factory/issue-5-1-1',
+      PULL_HEAD: from === 'main' ? '' : start,
+    };
+    expect(runScript(scriptOf(work, 'Start the work branch'), cwd, env).status).toBe(0);
+    expect(git(cwd, 'rev-parse', 'factory/issue-5-1-1').trim()).toBe(start);
+  });
+
+  it('starts after the setup, so the setup runs only code of the default branch', () => {
+    const names = stepsOf(work).map((step) => step.name);
+    expect(names.indexOf('Set up the project')).toBeGreaterThan(-1);
+    expect(names.indexOf('Start the work branch')).toBeGreaterThan(
+      names.indexOf('Set up the project')
+    );
+    expect(
+      stepsOf(work).find((step) => step.name === 'Start the work branch')?.env?.PULL_HEAD
+    ).toBe('${{ steps.prepare.outputs.pull_head }}');
   });
 });
 

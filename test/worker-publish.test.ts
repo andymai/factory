@@ -45,18 +45,26 @@ describe('the publish job', () => {
   });
 
   it('takes no name of a branch from the job of the agent', () => {
-    // A person adds `pull_head` to the workflow. It is a commit, from a step before the agent.
     expect(
       JSON.stringify(publish)
-        .match(/needs\.work\.(?!outputs\.pull_head\b)[\w.]+/g)
+        .match(/needs\.work\.[\w.]+/g)
         ?.toSorted()
     ).toEqual([
       'needs.work.outputs.accepted',
       'needs.work.outputs.artifact',
       'needs.work.outputs.attempt',
+      'needs.work.outputs.pull_head',
       'needs.work.outputs.start_sha',
       'needs.work.result',
     ]);
+  });
+
+  it('gets the last commit of the pull request from a step before the agent', () => {
+    const work = workerJob('work');
+    const ids = stepsOf(work).map((step) => step.id);
+    expect(work.outputs?.pull_head).toBe('${{ steps.prepare.outputs.pull_head }}');
+    expect(ids.indexOf('prepare')).toBeLessThan(ids.indexOf('agent'));
+    expect(last?.env?.PULL_HEAD).toBe('${{ needs.work.outputs.pull_head }}');
   });
 
   it('sets each value that a command reads, in the step that runs the command', () => {
