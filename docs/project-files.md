@@ -73,6 +73,7 @@ jobs:
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
 - An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.
 - When a run ends without a result, its issue loses `factory:running` after 130 minutes. Until then, it keeps its place. To try again, give it `factory:queued`.
+- When GitHub refuses the workflow file, the run ends without a job. The next time that the queue looks, it writes a comment with the link of the run on the issue, and gives it `factory:failed`. Such a run does not start the queue, so this can wait for the schedule. Then the queue goes on with the next issue. The queue does not report a run that a person started.
 - Keep the `run-name` of the template, because the queue reads the number of the issue from it.
 
 ## Notes

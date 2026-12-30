@@ -5,11 +5,13 @@ import type { OpenPull, WorkerRun } from './github.ts';
 import {
   countToday,
   dispatch,
+  failedRuns,
   finishedIssue,
   planQueue,
   WORKER_MINUTES,
   type QueueServices,
   type QueueState,
+  type RunningIssue,
 } from './queue.ts';
 
 const NOW = Date.parse('2026-01-02T12:00:00Z');
@@ -23,9 +25,17 @@ const labeled = (number: number, minutesAgo = 0) => ({ number, since: NOW - minu
 const withPriority = (number: number, level: string) =>
   anIssue({ number, labels: ['factory:queued', `priority:${level}`] });
 const aRun = (issue: number | null, isActive = false, createdAt = NOW): WorkerRun => ({
+  id: 50,
+  url: 'https://github.com/o/r/actions/runs/50',
   issue,
   isActive,
+  isFailed: false,
   createdAt,
+});
+const aFailedRun = (issue: number | null, minutesAgo: number, id = 50): WorkerRun => ({
+  ...aRun(issue, false, NOW - minutesAgo * 60_000),
+  id,
+  isFailed: true,
 });
 const aPull = (minutesAgo: number, fields: Partial<OpenPull> = {}): OpenPull => ({
   ...anIssue({ number: 20, isPullRequest: true }),
@@ -39,6 +49,7 @@ function plan(state: Partial<QueueState>, workers = 1, runsPerDay: number | null
   const empty = {
     queued: [],
     running: [],
+    refused: [],
     activeRuns: [],
     runsToday: 0,
     openPulls: [],
@@ -164,6 +175,13 @@ describe('planQueue', () => {
     expect(plan({ running: [labeled(3, 999)], activeRuns: [3] }).release).toEqual([]);
   });
 
+  it('releases an issue at once when GitHub refused its run, and uses its place', () => {
+    const state = { queued: queued(5), running: [labeled(3, 1)], refused: [3] };
+    expect(plan(state)).toMatchObject({ release: [3], start: [5] });
+    // A person started a run by hand, and it works now.
+    expect(plan({ ...state, activeRuns: [3] })).toMatchObject({ release: [], start: [] });
+  });
+
   it('knows the time limit of the two jobs of the worker', () => {
     const jobs = Object.values(readWorkflow('.github/workflows/worker.yml').jobs);
     const minutes = jobs.map((job) => job['timeout-minutes'] ?? 0);
@@ -192,6 +210,33 @@ describe('countToday', () => {
   });
 });
 
+const found = (running: RunningIssue[], runs: WorkerRun[]) =>
+  [...failedRuns(running, runs)].map(([issue, { id }]) => [issue, id]);
+
+describe('failedRuns', () => {
+  it('finds the failed run that began after the issue got its label', () => {
+    expect(found([labeled(3, 5)], [aFailedRun(3, 4)])).toEqual([[3, 50]]);
+    expect(found([labeled(3, 5)], [aFailedRun(3, 6), aFailedRun(4, 4)])).toEqual([]);
+    expect(found([labeled(3, 5)], [aRun(3)])).toEqual([]);
+  });
+
+  it('finds a run whose title names no issue, for one issue only', () => {
+    const runs = [aFailedRun(null, 2, 52), aFailedRun(null, 4, 51)];
+    expect(found([labeled(4, 3), labeled(3, 5)], runs)).toEqual([
+      [3, 51],
+      [4, 52],
+    ]);
+    expect(found([labeled(3, 5), labeled(4, 5)], [aFailedRun(null, 4)])).toEqual([[3, 50]]);
+  });
+
+  it('does not take a run without a number when the issue has its own run', () => {
+    expect(found([labeled(3, 5)], [aFailedRun(null, 4), aRun(3)])).toEqual([]);
+    // The first run without a number is the one of the issue, and a later one is not.
+    const own = aRun(null, true, labeled(3, 4).since);
+    expect(found([labeled(3, 5)], [aFailedRun(null, 2), own])).toEqual([]);
+  });
+});
+
 /** Dispatches with one issue that lost its run, and logs each call that changes something. */
 function dispatchWith(
   github: Partial<QueueServices['github']> = {},
@@ -206,6 +251,8 @@ function dispatchWith(
         listIssues: (label) => (label === 'factory:queued' ? queued(5) : [lost]),
         labeledAt: () => labeled(3, WORKER_MINUTES + 1).since,
         workerRuns: () => [],
+        hasJob: () => true,
+        comment: (issue, body) => void calls.push(`comment on #${issue}: ${body}`),
         openPulls: () => [],
         failingChecks: () => [],
         startWorker: (issue) => void calls.push(`start #${issue}`),
@@ -284,6 +331,40 @@ describe('dispatch', () => {
     const waiting = dispatchWith({ openPulls: () => [aPull(121)] });
     waiting.run();
     expect(waiting.calls).toEqual(['#3 loses factory:running']);
+  });
+
+  const REFUSED: Partial<QueueServices['github']> = {
+    labeledAt: () => labeled(3, 5).since,
+    workerRuns: () => [aFailedRun(3, 4)],
+    hasJob: () => false,
+  };
+
+  it('writes a comment with the link when GitHub refused the workflow file', () => {
+    const { run, calls } = dispatchWith(REFUSED);
+    run();
+    expect(calls[0]).toBe('#3 has only factory:failed, not factory:running');
+    expect(calls[1]).toMatch(/^comment on #3: @ann .*GitHub refused the workflow file/);
+    expect(calls[1]).toContain('Run log: https://github.com/o/r/actions/runs/50');
+    expect(calls).toContain('start #5');
+  });
+
+  it('writes no comment when the failed run has a job', () => {
+    const { run, calls } = dispatchWith({ ...REFUSED, hasJob: () => true });
+    run();
+    expect(calls).toEqual([]);
+  });
+
+  it('starts a refused issue again when a person put it back in the queue', () => {
+    const again = anIssue({ number: 3, labels: ['factory:queued', 'factory:running'] });
+    const { run, calls } = dispatchWith({ ...REFUSED, listIssues: () => [again] });
+    run();
+    expect(calls).toEqual([
+      '#3 loses factory:running',
+      expect.stringContaining('comment on #3'),
+      '#3 gets factory:running',
+      'start #3',
+      expect.stringContaining('#3 has only factory:running'),
+    ]);
   });
 
   it('keeps an issue in the queue when its run does not start', () => {

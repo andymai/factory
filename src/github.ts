@@ -21,10 +21,13 @@ export type PullEdit = Partial<Pick<NewPull, 'title' | 'body'>>;
 
 /** A run of the worker. The times here and below are in milliseconds. */
 export interface WorkerRun {
+  readonly id: number;
+  readonly url: string;
   /** The issue or the pull request, or null when the title of the run names none. */
   readonly issue: number | null;
   readonly createdAt: number;
   readonly isActive: boolean;
+  readonly isFailed: boolean;
 }
 
 export interface OpenPull extends IssueState, Pick<PullDetails, 'branch' | 'isFork'> {
@@ -47,6 +50,8 @@ export interface GitHub {
   readonly labeledAt: (issue: number, label: string) => number;
   /** The newest 100 runs of the worker. */
   readonly workerRuns: () => readonly WorkerRun[];
+  /** A run that ended without a job never started, because GitHub refused its workflow file. */
+  readonly hasJob: (run: number) => boolean;
   /** All open pull requests, also of other people. Empty when a private repo does not give them. */
   readonly openPulls: () => readonly OpenPull[];
   /** Names of the checks that fail on the newest commit of the branch. */
@@ -91,8 +96,11 @@ interface RestPull {
 }
 
 interface RestRun {
+  readonly id: number;
+  readonly html_url: string;
   readonly display_title: string;
   readonly status: string;
+  readonly conclusion: string | null;
   readonly created_at: string;
 }
 
@@ -263,16 +271,22 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     workerRuns: () => {
       // The newest 100 runs are enough, because a run and the daily limit have a maximum.
       const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/runs?branch=${WORKER_BRANCH}&per_page=100`;
-      const filter = '.workflow_runs[] | {display_title, status, created_at} | tojson';
+      const filter =
+        '.workflow_runs[] | {id, html_url, display_title, status, conclusion, created_at} | tojson';
       return lines(path, filter, []).map((line) => {
-        const { display_title: title, status, created_at: time } = JSON.parse(line) as RestRun;
+        const workerRun = JSON.parse(line) as RestRun;
         return {
-          issue: Number(/#(\d+)$/.exec(title)?.[1]) || null,
-          createdAt: Date.parse(time),
-          isActive: status !== 'completed',
+          id: workerRun.id,
+          url: workerRun.html_url,
+          issue: Number(/#(\d+)$/.exec(workerRun.display_title)?.[1]) || null,
+          createdAt: Date.parse(workerRun.created_at),
+          isActive: workerRun.status !== 'completed',
+          isFailed: ['failure', 'startup_failure'].includes(workerRun.conclusion ?? ''),
         };
       });
     },
+    hasJob: (id) =>
+      Number(api([`repos/${repo}/actions/runs/${id}/jobs?per_page=1`, '--jq', '.total_count'])) > 0,
     openPulls: () => {
       try {
         const path = `repos/${repo}/pulls?per_page=100`;
