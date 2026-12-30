@@ -48,6 +48,7 @@ describe('the size of a change', () => {
   it('is too large at the limit of the project', () => {
     expect(isTooLarge(399, aConfig())).toBe(false);
     expect(isTooLarge(400, aConfig())).toBe(true);
-    expect(isTooLarge(100, aConfig({ limits: { addedLines: 100, turns: 1 } }))).toBe(true);
+    const limits = { ...aConfig().limits, addedLines: 100 };
+    expect(isTooLarge(100, aConfig({ limits }))).toBe(true);
   });
 });

@@ -26,7 +26,12 @@ const passed = (kind: string, names: object) =>
 describe('the files that a project copies', () => {
   it('have a config and notes that the factory can read', () => {
     const { config, notes } = readProject(join(ROOT, 'template'));
-    expect(config.limits).toEqual({ addedLines: 400, turns: 400 });
+    expect(config.limits).toEqual({
+      addedLines: 400,
+      turns: 400,
+      fixRounds: 2,
+      reviewScore: null,
+    });
     expect(notes).not.toBe('');
   });
 

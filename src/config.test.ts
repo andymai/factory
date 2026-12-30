@@ -17,8 +17,13 @@ describe('parseConfig', () => {
       refusedPaths: [],
       refusedText: [],
       holdLabels: [],
-      limits: { addedLines: MAX_ADDED_LINES, turns: 400 },
+      limits: { addedLines: MAX_ADDED_LINES, turns: 400, fixRounds: 2, reviewScore: null },
     });
+  });
+
+  it('gives a project with older limits the defaults of the new ones', () => {
+    const limits = { addedLines: 200, turns: 50 };
+    expect(parse({ limits }).limits).toEqual({ ...limits, fixRounds: 2, reviewScore: null });
   });
 
   it('reads each setting of a project', () => {
@@ -31,7 +36,7 @@ describe('parseConfig', () => {
       refusedPaths: ['deploy/', 'site.json'],
       refusedText: ['[deploy]'],
       holdLabels: ['needs-design'],
-      limits: { addedLines: 200, turns: 50 },
+      limits: { addedLines: 200, turns: 50, fixRounds: 1, reviewScore: 4 },
     };
     expect(parse(settings)).toEqual({ ...MINIMAL, ...settings });
   });
@@ -46,6 +51,7 @@ describe('parseConfig', () => {
     ['a limit above the maximum', { limits: { addedLines: 401 } }, 'can be 400 at most'],
     ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
     ['a limit that is null', { limits: { turns: null } }, '"limits.turns" must be a positive'],
+    ['a review limit as text', { limits: { reviewScore: '4' } }, '"limits.reviewScore" must be'],
     ['limits that are null', { limits: null }, '"limits" must be an object'],
     ['a version with a command', { node: '24; curl x' }, '"node" must be a version'],
     ['a version without quotes', { node: 20.1 }, '"node" must be a version in quotes'],
