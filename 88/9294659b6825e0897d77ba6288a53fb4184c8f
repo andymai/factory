@@ -1,0 +1,26 @@
+test/worker-publish.test.ts
+  s_d24a3fa45459cf::t_275be71f0cbd7d 50,56,62-67
+  s_d24a3fa45459cf::t_ef706fe1b213cd 68-69
+.github/workflows/worker.yml
+  s_d24a3fa45459cf::t_2519c926e7abff 53,124,128,132,326
+test/worker-runner.test.ts
+  s_d24a3fa45459cf::t_275be71f0cbd7d 6,126-156
+test/workflows.ts
+  s_d24a3fa45459cf::t_3a0aa6a00bae0c 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "889294659b6825e0897d77ba6288a53fb4184c8f",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
