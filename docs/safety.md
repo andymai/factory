@@ -19,18 +19,18 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 ## Which test proves each property
 
-| Property                                                                                                        | Test                                                                                     |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| From an issue, only text of trusted authors reaches the agent                                                   | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
-| No job gives itself a token that can write, and each action has a fixed commit                                  | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
-| Only the agent step gets the Claude token, and the agent's commands do not get it                               | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
-| The agent does not run without its isolation, or while one of four known ways leads out of it                   | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
-| The scripts after the agent use no program or setting that it could change, and no step after it holds a secret | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
-| The publish job starts only the factory, and gives each token to one step                                       | [`worker-publish.test.ts`](../test/worker-publish.test.ts)                               |
-| A change to CI, to the agent settings or to the code owners does not become a pull request                      | [`refusal.test.ts`](../src/refusal.test.ts), [`publish.test.ts`](../src/publish.test.ts) |
-| A file name or an error does not show words of the agent as words of the App                                    | [`refusal.test.ts`](../src/refusal.test.ts), [`command.test.ts`](../src/command.test.ts) |
-| A change that one commit makes and the next one takes back still counts                                         | [`git.test.ts`](../src/git.test.ts)                                                      |
-| The worker runs only on the branch whose cache `main` never restores                                            | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
+| Property                                                                                                                                       | Test                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| From an issue, only text of trusted authors reaches the agent                                                                                  | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
+| No job gives itself a token that can write, and each action has a fixed commit. Only the call of this repo to its own worker follows a branch. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
+| Only the agent step gets the Claude token, and the agent's commands do not get it                                                              | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
+| The agent does not run without its isolation, or while one of four known ways leads out of it                                                  | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
+| The scripts after the agent use no program or setting that it could change, and no step after it holds a secret                                | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
+| The publish job starts only the factory, and gives each token to one step                                                                      | [`worker-publish.test.ts`](../test/worker-publish.test.ts)                               |
+| A change to CI, to the agent settings or to the code owners does not become a pull request                                                     | [`refusal.test.ts`](../src/refusal.test.ts), [`publish.test.ts`](../src/publish.test.ts) |
+| A file name or an error does not show words of the agent as words of the App                                                                   | [`refusal.test.ts`](../src/refusal.test.ts), [`command.test.ts`](../src/command.test.ts) |
+| A change that one commit makes and the next one takes back still counts                                                                        | [`git.test.ts`](../src/git.test.ts)                                                      |
+| The worker runs only on the branch whose cache `main` never restores                                                                           | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
 
 ## The limits
 

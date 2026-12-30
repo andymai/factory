@@ -14,7 +14,8 @@ You cannot publish a file in `.github/`, and several issues need one. Do this:
 1. Write the scripts that the workflow calls, with their tests.
 2. Put the full text of the new workflow, or the exact lines to change, in the pull request text under the heading "Workflow for a person to add". Name the file.
 3. Give each input, secret and permission that it needs, with one reason for each.
-4. Report ready. Do not report blocked only because of the workflow file.
+4. When you have a commit, report ready. Do not report blocked only because of the workflow file.
+5. When the workflow file is the only change, you have no commit, and the factory opens no pull request. Report failed. Give the name of the file and the exact lines in the reason, because the factory posts the reason on the issue.
 
 You can change `template/.github/`, because it only has examples for other projects.
 
