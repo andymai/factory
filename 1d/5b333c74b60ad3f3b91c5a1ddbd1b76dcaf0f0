@@ -1,0 +1,19 @@
+docs/two-jobs.md
+  s_d24a3fa45459cf::t_3113448907f3f5 9-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d5b333c74b60ad3f3b91c5a1ddbd1b76dcaf0f0",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
