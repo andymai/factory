@@ -24,7 +24,7 @@ The change must add fewer than {{limit}} lines, and the factory opens no pull re
 5. Do not weaken an existing test, snapshot, or fixture to make your change pass. If an old expectation is wrong, give the reason in the pull request text.
 6. Before each commit, run the checks that the notes name for the code that you changed. This checkout has no git hook, so no check starts by itself. When a check fails, fix the cause. When the fault was there before your change, commit, and name it in the pull request text. These checks must pass on the pull request: {{required_checks}}.
 7. Commit with conventional commit messages. A project can make its next version number from them, so do not mark a change as breaking.
-8. Do not change a file that one of these patterns finds, because the factory does not publish such work: {{refused_paths}}. {{refused_text}}When the brief needs such an edit, finish the rest of the task and report ready. Name the file and the edit in the pull request text.
+8. Do not commit a change to a file that one of these patterns finds, because the factory does not publish such work: {{refused_paths}}. {{refused_text}}When the brief needs such an edit, finish the rest of the task and report ready. Name the file and the edit in the pull request text.
 
 # Commands
 

@@ -34,13 +34,14 @@ describe('agentArguments', () => {
     expect(git.join()).not.toMatch(/push|fetch|remote|config|-c|checkout|git:/);
   });
 
-  it('denies the web and the GitHub CLI', () => {
+  it('denies the web, the GitHub CLI and the hooks of git', () => {
     expect(rules('disallowedTools')).toEqual([
       'WebFetch',
       'WebSearch',
       'Bash(gh:*)',
       'Bash(curl:*)',
       'Bash(wget:*)',
+      'Edit(./.git/**)',
     ]);
   });
 });
@@ -63,7 +64,7 @@ describe('workerPrompt', () => {
     expect(prompt).toContain('fewer than 250 lines');
     expect(prompt).toContain(`\n    ${sizeCommand('main...HEAD', config)}\n`);
     for (const path of [...ALWAYS_REFUSED, 'site.json']) expect(prompt).toContain(`\`${path}\``);
-    expect(prompt).toContain('pull request text: `[deploy]`. When');
+    expect(prompt).toContain('pull request text, in upper or lower case: `[deploy]`. When');
   });
 
   it('names the commands and the checks, and ends with the notes', () => {

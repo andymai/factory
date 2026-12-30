@@ -25,7 +25,15 @@ const COMMANDS = [
   'mkdir',
 ];
 
-const DENIED = ['WebFetch', 'WebSearch', 'Bash(gh:*)', 'Bash(curl:*)', 'Bash(wget:*)'];
+/** A file in `.git` can be a hook, and `git commit` starts it. */
+const DENIED = [
+  'WebFetch',
+  'WebSearch',
+  'Bash(gh:*)',
+  'Bash(curl:*)',
+  'Bash(wget:*)',
+  'Edit(./.git/**)',
+];
 
 /**
  * With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`, Claude Code always uses the default
@@ -71,6 +79,6 @@ export function workerPrompt(template: string, { config, notes }: Project, base:
     refused_text:
       refusedText.length === 0
         ? ''
-        : `Do not write one of these texts in a commit message, the title, or the pull request text: ${list(refusedText, '')}. `,
+        : `Do not write one of these texts in a commit message, the title, or the pull request text, in upper or lower case: ${list(refusedText, '')}. `,
   });
 }
