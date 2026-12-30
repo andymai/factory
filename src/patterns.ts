@@ -1,30 +1,32 @@
 /**
  * The path patterns of a project's config. They start at the root of the repo:
- * `*` is a part of one name, `**` is any number of folders, and a pattern that
- * ends with `/` is a folder with all that is in it.
+ * `*` is a part of one name, and `**` is any number of folders. A pattern that
+ * finds a folder also finds all that is in it. A `/` at the end changes nothing.
  */
 export const isPattern = (text: string): boolean =>
-  text
-    .replace(/\/$/, '')
-    .split('/')
-    .every((name) => name === '**' || (/^[\w@.*+ -]+$/.test(name) && !/^\.\.?$|\*\*/.test(name)));
+  namesOf(text).every(
+    (name) => name === '**' || (/^[\w@.*+ -]+$/.test(name) && !/^\.\.?$|\*\*/.test(name))
+  );
 
-/**
- * A folder pattern also finds a link with the name of the folder. Upper and
- * lower case are the same, because they are the same file on some computers.
- */
+const namesOf = (pattern: string): string[] => pattern.replace(/\/$/, '').split('/');
+
+/** Upper and lower case are the same, because they are the same file on some computers. */
 export function matches(path: string, pattern: string): boolean {
-  const names = pattern.replace(/\/$/, '').split('/');
+  const names = namesOf(pattern);
   const source = names
     .map((name, index) => {
-      if (name === '**') return index === names.length - 1 ? '.*' : '(?:.*/)?';
+      const isLast = index === names.length - 1;
+      if (name === '**') return isLast ? '.*' : '(?:.*/)?';
       const part = name.split('*').map(RegExp.escape).join('[^/]*');
-      return index === names.length - 1 ? part : `${part}/`;
+      return isLast ? part : `${part}/`;
     })
     .join('');
-  return new RegExp(`^${source}${pattern.endsWith('/') ? '(?:/.*)?' : ''}$`, 'is').test(path);
+  return new RegExp(`^${source}(?:/.*)?$`, 'is').test(path);
 }
 
-/** The pattern as a git pathspec that leaves its files out. */
-export const excludePathspec = (pattern: string): string =>
-  `:(exclude,glob)${pattern.replace(/\/$/, '/**')}`;
+/** Git pathspecs that leave out the same files. Git looks into a folder only without a `*`. */
+export function excludePathspecs(pattern: string): string[] {
+  const path = namesOf(pattern).join('/');
+  const paths = path.includes('*') ? [path, `${path}/**`] : [path];
+  return paths.map((spec) => `:(exclude,glob,icase)${spec}`);
+}
