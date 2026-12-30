@@ -1,0 +1,27 @@
+src/publish.ts
+  s_01efaecd3158e0::t_df7e2ef7ae8adb 1-75,78-116,118,120-139
+  s_01efaecd3158e0::t_9370eef56eea3f 76-77,117,119
+src/publish.test.ts
+  s_01efaecd3158e0::t_9370eef56eea3f 55,213
+  s_01efaecd3158e0::t_58a41666d154c7 1-54,56-212,214-233
+src/git.test.ts
+  s_01efaecd3158e0::t_3ae2f9d4eef71b 55,66,69
+src/git.ts
+  s_01efaecd3158e0::t_069a3b0d7b2952 6-8,10,26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "06fe0d0826d0d9f73b4d04c598ad217ce8588468",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
