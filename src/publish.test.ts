@@ -166,6 +166,7 @@ describe('publish', () => {
       { issue: { labels: ['needs-design'] } },
     ],
     ['has an issue that a person took', 'is assigned to ann', { issue: { assignees: ['ann'] } }],
+    ['is for a pull request', 'is a pull request', { issue: { isPullRequest: true } }],
     ['has an issue that is closed', 'is closed', { issue: { isOpen: false } }],
     [
       'has an issue that gets a hold label at the last moment',

@@ -38,6 +38,16 @@ export function isTrusted(login: string, { maintainers, app }: Trust): boolean {
   return name === app.login || maintainers.includes(name);
 }
 
+/** The branch for the work of one run on an issue. */
+export const branchName = (issue: number, run: string, attempt: string): string =>
+  `factory/issue-${issue}-${run}-${attempt}`;
+
+/** The issue of a branch with such a name, or null for each other branch. */
+export function issueOfBranch(branch: string): number | null {
+  const issue = /^factory\/issue-([1-9]\d*)-\d+-\d+$/.exec(branch)?.[1];
+  return issue === undefined ? null : Number(issue);
+}
+
 /** Completes a sentence that starts with the issue: why a person keeps it from the factory. */
 export function holdReason(
   { labels, assignees }: Pick<Issue, 'labels' | 'assignees'>,

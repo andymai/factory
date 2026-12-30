@@ -1,5 +1,6 @@
 import { run } from './command.ts';
-import { LABELS, type Issue } from './issue.ts';
+import type { PullDetails } from './fix.ts';
+import { LABELS, type Comment, type Issue } from './issue.ts';
 
 export interface NewPull {
   readonly title: string;
@@ -10,6 +11,7 @@ export interface NewPull {
 
 export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
+  readonly readPull: (pull: number) => PullDetails;
   /** Gives the issue this outcome label and takes away the other ones. */
   readonly setOutcome: (issue: Pick<Issue, 'number' | 'labels'>, label: string) => void;
   readonly comment: (issue: number, body: string) => void;
@@ -26,6 +28,12 @@ interface RestIssue {
   readonly pull_request?: unknown;
   readonly labels: readonly { readonly name: string }[];
   readonly assignees: readonly { readonly login: string }[];
+}
+
+interface RestPull {
+  /** The repository is null when a person deleted the fork. */
+  readonly head: { readonly ref: string; readonly repo: { readonly id: number } | null };
+  readonly base: { readonly repo: { readonly id: number } };
 }
 
 export interface GitHubOptions {
@@ -45,16 +53,17 @@ const api = (args: readonly string[], token?: string): string =>
  * leave out the user of a deleted account, and an empty name is never trusted.
  */
 export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub {
-  const readComments = (issue: number): Issue['comments'] =>
+  /** Each kind of comment has an author and a body. `fields` names the rest for jq. */
+  const readAll = <T extends Comment>(path: string, fields: string): readonly T[] =>
     api([
       '--paginate',
-      `repos/${repo}/issues/${issue}/comments?per_page=100`,
+      `repos/${repo}/${path}?per_page=100`,
       '--jq',
-      '.[] | {author: (.user.login // ""), body: (.body // ""), createdAt: .created_at} | tojson',
+      `.[] | {author: (.user.login // ""), body: (.body // ""), ${fields}} | tojson`,
     ])
       .split('\n')
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as Issue['comments'][number]);
+      .map((line) => JSON.parse(line) as T);
 
   const create = ({ title, body, head, base }: NewPull, token?: string): number => {
     const fields = Object.entries({ title, body, head, base });
@@ -85,7 +94,22 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
         isPullRequest: issue.pull_request !== undefined,
         labels: issue.labels.map(({ name }) => name),
         assignees: issue.assignees.map(({ login }) => login),
-        comments: readComments(number),
+        comments: readAll(`issues/${number}/comments`, 'createdAt: .created_at'),
+      };
+    },
+    readPull: (number) => {
+      const path = `pulls/${number}`;
+      const { head, base } = JSON.parse(api([`repos/${repo}/${path}`])) as RestPull;
+      const reviews = readAll<Comment>(`${path}/reviews`, 'createdAt: .submitted_at');
+      return {
+        branch: head.ref,
+        isFork: head.repo?.id !== base.repo.id,
+        // A review that only has comments on lines gives an empty text.
+        reviews: reviews.filter(({ body }) => body.trim() !== ''),
+        reviewComments: readAll(
+          `${path}/comments`,
+          'createdAt: .created_at, id, replyTo: .in_reply_to_id, path, line'
+        ),
       };
     },
     setOutcome: ({ number, labels }, label) => {

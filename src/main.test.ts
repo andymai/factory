@@ -52,7 +52,7 @@ describe('main.ts', () => {
     chmodSync(join(bin, 'gh'), 0o755);
     const output = join(bin, 'output');
 
-    const { status, stderr } = main('prepare', cwd, {
+    const env = {
       PATH: `${bin}:${process.env.PATH}`,
       GITHUB_REPOSITORY: 'o/r',
       GITHUB_RUN_ID: '77',
@@ -60,7 +60,8 @@ describe('main.ts', () => {
       GITHUB_OUTPUT: output,
       BASE: 'main',
       ISSUE: '5',
-    });
+    };
+    const { status, stderr } = main('prepare', cwd, env);
     expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
     const outputs = outputsOf(output);
     expect(outputs).toMatchObject({
@@ -71,6 +72,17 @@ describe('main.ts', () => {
     expect(outputs.prompt).toContain('branch<<x\nevil\nx');
     expect(readFileSync(join(cwd, '.factory/brief.md'), 'utf8')).toContain('# Task #5');
     expect(git(cwd, 'status', '--porcelain')).toBe('');
+
+    // The same number as a pull request, from a branch that the factory did not make.
+    const pull = JSON.stringify({ ...ISSUE, pull_request: {} });
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/bin/bash\ncase "$*" in *pulls/5) echo '{"head":{"ref":"mine","repo":{"id":1}},"base":{"repo":{"id":1}}}' ;; *per_page*) ;; *) echo '${pull}' ;; esac\n`
+    );
+    const refused = main('prepare', cwd, { ...env, WORK_ATTEMPT: '3' });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('is not from a branch of the factory');
+    expect(readFileSync(output, 'utf8')).not.toContain('factory/issue-5-77-3');
   });
 
   it('describes a session without any token or repository', () => {

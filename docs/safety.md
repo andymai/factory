@@ -6,7 +6,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 | Token                                               | Job     | Who can use it                                        |
 | --------------------------------------------------- | ------- | ----------------------------------------------------- |
-| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the issue, and Claude Code        |
+| `GITHUB_TOKEN`, read code, issues and pull requests | Work    | The steps that read the task, and Claude Code         |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                   |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file. |
 | `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. The secret is optional.           |
@@ -17,11 +17,17 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 - **It does not reach the agent** when another person wrote it. The worker does not start on an issue of another person. It leaves out each comment of another person, and the name too.
 - **It never becomes a command.** The workflow reads the issue in a script, and no `run` line contains text of an issue.
 
+A run can also start with the number of a pull request. The same rules hold for its comments, and two more rules hold:
+
+- **The branch** must be in the repo itself, and its name must have the form that the factory gives.
+- **A review** reaches the agent when a maintainer, the App or one of the `reviewers` in the config wrote it. So a project trusts all the text that its `reviewers` write in a review.
+
 ## Which test proves each property
 
 | Property                                                                                                                                       | Test                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | From an issue, only text of trusted authors reaches the agent                                                                                  | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
+| From a pull request, only text of trusted authors and of the `reviewers` reaches the agent, and only a branch of the factory starts a run      | [`fix.test.ts`](../src/fix.test.ts)                                                      |
 | No job gives itself a token that can write, and each action has a fixed commit. Only the call of this repo to its own worker follows a branch. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
 | Only the agent step gets the Claude token, and the agent's commands do not get it                                                              | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
 | The agent does not run without its isolation, or while one of four known ways leads out of it                                                  | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
