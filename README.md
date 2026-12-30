@@ -36,16 +36,14 @@ The worker does not start on some issues, for example on a closed one or on one 
 
 ## Quick Start
 
-You need a project with CI on its pull requests, a Claude subscription, and admin rights on the repo. If your default branch has another name than `main`, use that name in these steps.
+You need a project with CI on its pull requests, a Claude subscription, and admin rights on the repo. If your default branch has another name than `main`, use that name in this section.
 
 1. Copy [`template/.github`](template/.github) into your project, and change the values. [Project files](docs/project-files.md) explains each one. Merge the files into `main`.
 2. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) that can write contents, issues and pull requests. Install it on this one repo.
-3. Add the [secrets](docs/project-files.md#secrets): `CLAUDE_CODE_OAUTH_TOKEN` and `FACTORY_APP_PRIVATE_KEY`.
-4. Create the branch that the worker runs on: `git push origin origin/main:refs/heads/factory/runner`. Add the [ruleset](docs/project-files.md#runner-branch) that lets only an admin push to it.
-5. Turn the factory on: `gh variable set FACTORY_ENABLED --body true`.
-6. Start the worker on an issue: `gh workflow run factory.yml --ref factory/runner -f issue=<number>`.
+3. In a clone of this repo, run `npm run setup -- <owner>/<repo>`. It adds the secrets, the branch of the worker and its ruleset, and turns the factory on. The [setup](docs/project-files.md#setup) needs 1Password, and it has the same steps by hand.
+4. Start the worker on an issue: `gh workflow run factory.yml --ref factory/runner -f issue=<number>`.
 
-To stop the factory, set `FACTORY_ENABLED` to `false`. To get a later version, change the commit in your `factory.yml`, and do step 4 again. If you can merge to the factory yourself, your project can [follow `main`](docs/reusable-workflows.md) instead.
+To stop the factory, set `FACTORY_ENABLED` to `false`. To get a later version, change the commit in your `factory.yml`, merge it, and run `git push origin origin/main:refs/heads/factory/runner`. If you can merge to the factory yourself, your project can [follow `main`](docs/reusable-workflows.md) instead.
 
 ## A real example
 

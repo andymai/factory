@@ -3,6 +3,8 @@ import { execFileSync } from 'node:child_process';
 export interface CommandOptions {
   readonly cwd?: string;
   readonly env?: NodeJS.ProcessEnv;
+  /** What the program reads from its standard input. */
+  readonly input?: string;
 }
 
 interface NodeFailure {
@@ -27,7 +29,7 @@ export function run(
     return execFileSync(program, args, {
       ...options,
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
+      stdio: [options.input === undefined ? 'ignore' : 'pipe', 'pipe', 'inherit'],
       maxBuffer: 256 * 1024 * 1024,
     });
   } catch (error) {
