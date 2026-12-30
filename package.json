@@ -13,7 +13,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "check:workflows": "actionlint && zizmor --offline --quiet .github"
+    "check:workflows": "actionlint && actionlint template/.github/workflows/*.yml && zizmor --offline --quiet .github template"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

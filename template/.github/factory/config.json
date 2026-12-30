@@ -1,0 +1,13 @@
+{
+  "maintainers": ["your-github-name"],
+  "app": { "id": 1, "login": "your-app[bot]", "userId": 1 },
+  "node": "24",
+  "setup": ["npm ci --ignore-scripts"],
+  "commands": ["npm run", "npm test"],
+  "requiredChecks": ["Test"],
+  "generatedPaths": ["package-lock.json", "**/*.snap"],
+  "refusedPaths": [".npmrc"],
+  "refusedText": ["BREAKING CHANGE"],
+  "holdLabels": ["needs-design"],
+  "limits": { "addedLines": 400, "turns": 400 }
+}
