@@ -1,0 +1,14 @@
+.github/workflows/ways-to-root.yml
+  h_b755e1950659f4 1,4-5,7,9,11-26,28-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8f895c7acdc1ec5aeeb268a85d6c5097fb3499e1",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
