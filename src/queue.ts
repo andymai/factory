@@ -75,12 +75,14 @@ export function failedRuns(
   runs: readonly WorkerRun[],
   now: number
 ): ReadonlyMap<number, WorkerRun> {
+  // The latest label comes first, so an older issue without a run does not take the run of another.
   const left = runs.toSorted((a, b) => a.createdAt - b.createdAt);
   const failed = new Map<number, WorkerRun>();
-  for (const { number, since } of running.toSorted((a, b) => a.since - b.since)) {
-    const firstOf = (issue: number | null): WorkerRun | undefined =>
-      left.find((run) => run.issue === issue && run.createdAt >= since);
-    const own = firstOf(number) ?? (now - since > LATE_RUN ? firstOf(null) : undefined);
+  for (const { number, since } of running.toSorted((a, b) => b.since - a.since)) {
+    const firstOf = (issue: number | null, until: number): WorkerRun | undefined =>
+      left.find((run) => run.issue === issue && run.createdAt >= since && run.createdAt <= until);
+    const isLate = now - since > LATE_RUN;
+    const own = firstOf(number, Infinity) ?? (isLate ? firstOf(null, since + LATE_RUN) : undefined);
     if (own === undefined) continue;
     left.splice(left.indexOf(own), 1);
     if (own.isFailed) failed.set(number, own);
@@ -223,8 +225,16 @@ export function dispatch(
     since: github.labeledAt(number, LABELS.running),
   }));
   const runs = github.workerRuns();
+  const isRefused = ({ id }: WorkerRun): boolean => {
+    try {
+      return !github.hasJob(id);
+    } catch (error) {
+      note(`GitHub did not say if the run ${id} has a job: ${(error as Error).message}`);
+      return false;
+    }
+  };
   const refused = new Map(
-    [...failedRuns(running, runs, now)].filter(([, { id }]) => !github.hasJob(id))
+    [...failedRuns(running, runs, now)].filter(([, failedRun]) => isRefused(failedRun))
   );
   const state: QueueState = {
     queued,

@@ -224,10 +224,16 @@ describe('failedRuns', () => {
   it('finds a run whose title names no issue, for one issue only', () => {
     const runs = [aFailedRun(null, 6, 52), aFailedRun(null, 8, 51)];
     expect(found([labeled(4, 7), labeled(3, 9)], runs)).toEqual([
-      [3, 51],
       [4, 52],
+      [3, 51],
     ]);
     expect(found([labeled(3, 9), labeled(4, 9)], [aFailedRun(null, 8)])).toEqual([[3, 50]]);
+  });
+
+  it('gives a run without a number to the issue that got its label last before it', () => {
+    expect(found([labeled(3, 9), labeled(4, 8)], [aFailedRun(null, 7)])).toEqual([[4, 50]]);
+    // The queue starts a run seconds after the label, so this one is of a person.
+    expect(found([labeled(3, 20)], [aFailedRun(null, 14)])).toEqual([]);
   });
 
   it('does not take a run without a number when the issue has its own run', () => {
@@ -385,6 +391,16 @@ describe('dispatch', () => {
     const { run, calls } = dispatchWith({ ...REFUSED, hasJob: () => true });
     run();
     expect(calls).toEqual([]);
+  });
+
+  it('starts the next issue also when GitHub does not say if a run has a job', () => {
+    const { run, calls } = dispatchWith({ ...REFUSED, hasJob: refuse }, null, {
+      ...config,
+      limits: { ...limits, workers: 2 },
+    });
+    run();
+    expect(calls).toContain('start #5');
+    expect(calls.join()).not.toContain('comment on');
   });
 
   it('starts a refused issue again when a person put it back in the queue', () => {
