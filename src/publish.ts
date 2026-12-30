@@ -112,6 +112,31 @@ function refuseSize(commit: string, run: Run, config: ProjectConfig, git: Git): 
     : null;
 }
 
+/**
+ * GitHub takes a workflow file from the App only when another branch has the same file. When the
+ * default branch gets a new one during the run, no branch has the file of the agent's commits.
+ */
+function withNewWorkflows(
+  commit: string,
+  { start, branch }: Run,
+  { app }: ProjectConfig,
+  { git, note }: Services
+): string | null {
+  // A new merge would be a different commit, so GitHub would refuse it after an earlier attempt.
+  const ref = `refs/remotes/origin/${branch}`;
+  const pushed = git.output(['for-each-ref', '--format=%(objectname)', ref]).trim();
+  if (pushed !== '' && git.isAncestor(commit, pushed)) return pushed;
+  const changed = git.output(['diff', '--name-only', start, 'HEAD', '--', '.github/workflows']);
+  if (changed === '') return commit;
+  const email = `${app.userId}+${app.login}@users.noreply.github.com`;
+  try {
+    return git.merge(commit, 'HEAD', { name: app.login, email });
+  } catch (error) {
+    note(`The factory did not merge the default branch: ${(error as Error).message}`);
+    return null;
+  }
+}
+
 async function openPull(
   issue: Issue,
   { title: agentTitle }: Ready,
@@ -133,7 +158,14 @@ async function openPull(
   const refused = refuseCommits(commit, from, [title, body], run, config, git);
   if (refused !== null) return failed(refused);
 
-  await push(commit, branch, services);
+  const pushable = withNewWorkflows(commit, run, config, services);
+  if (pushable === null) {
+    return failed(
+      `A workflow file changed on \`${base}\` during the run. GitHub takes the work only together with this change, and the two do not merge. ${KEPT}`,
+      agentBody
+    );
+  }
+  await push(pushable, branch, services);
   const place = `The work is on the branch [\`${branch}\`](${run.repoUrl}/tree/${branch}).`;
 
   const tooLarge = refuseSize(commit, run, config, git);
