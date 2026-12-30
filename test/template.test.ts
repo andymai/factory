@@ -1,19 +1,23 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { followMain } from '../scripts/files.ts';
 import { readProject } from '../src/config.ts';
-import { readWorkflow, readWorkflowAt, ROOT, type Job } from './workflows.ts';
+import { readWorkflow, readWorkflowAt, ROOT, type Job, type Workflow } from './workflows.ts';
 
 const WORKER = '.github/workflows/worker.yml';
 
-const readCaller = (path: string) => {
-  const workflow = readWorkflow(path);
+const toCaller = (workflow: Workflow) => {
   const caller: Job = workflow.jobs.worker ?? {};
   const [called = '', ref = ''] = (caller.uses ?? '').split('@');
   return { workflow, caller, called, ref };
 };
 
-const template = readCaller('template/.github/workflows/factory.yml');
-const own = readCaller('.github/workflows/factory.yml');
+const TEMPLATE = 'template/.github/workflows/factory.yml';
+const template = toCaller(readWorkflow(TEMPLATE));
+const following = toCaller(parse(followMain(readFileSync(join(ROOT, TEMPLATE), 'utf8'))));
+const own = toCaller(readWorkflow('.github/workflows/factory.yml'));
 
 const LEVELS = ['none', 'read', 'write'];
 const highest = (levels: readonly string[]): string =>
@@ -58,8 +62,8 @@ describe('the files of this repo as a project', () => {
     expect(readProject(ROOT).config.requiredChecks).toEqual(checks);
   });
 
-  it('follow the main branch of the factory', () => {
-    expect(own.ref).toBe('main');
+  it('follow the main branch of the factory, as a project with --follow-main does', () => {
+    expect([own.ref, following.ref]).toEqual(['main', 'main']);
   });
 });
 
@@ -69,6 +73,7 @@ describe('the files of this repo as a project', () => {
  */
 describe.each([
   { name: 'the template', ...template, worker: readWorkflowAt(template.ref, WORKER) },
+  { name: 'the template with --follow-main', ...following, worker: readWorkflow(WORKER) },
   { name: 'this repo', ...own, worker: readWorkflow(WORKER) },
 ])('the call of the worker in $name', ({ workflow, caller, called, worker }) => {
   it('goes to the worker of the factory', () => {
