@@ -14,6 +14,10 @@ const ISSUE = {
   labels: [{ name: 'bug' }],
   assignees: [{ login: 'ben' }],
 };
+const COMMENTS = [
+  { user: { login: 'ann' }, body: 'Yes.\nNow.', created_at: '2026-01-02' },
+  { user: null, body: null, created_at: '2026-01-03' },
+];
 const PULL = { title: 'fix: a', body: 'Text', head: 'factory/issue-5-1', base: 'main' };
 
 /** Puts a stand-in for `gh` in front, which logs each call with its token. */
@@ -25,11 +29,12 @@ function withGh(personalToken: string | null = null): {
   const folder = aFolder();
   const log = join(folder, 'log');
   writeFileSync(join(folder, 'issue'), JSON.stringify(ISSUE));
+  writeFileSync(join(folder, 'comments'), JSON.stringify(COMMENTS));
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
   github_pat_old*) exit 1 ;;
-  *comments?per_page*) echo '{"author":"ann","body":"Yes.","createdAt":"2026-01-02"}' ;;
+  *comments?per_page*) jq -r "\${@: -1}" '${folder}/comments' ;;
   *pulls*) echo 9 ;;
   *"api repos/o/r/issues/5") cat '${folder}/issue' ;;
 esac
@@ -59,7 +64,10 @@ describe('readIssue', () => {
       isPullRequest: false,
       labels: ['bug'],
       assignees: ['ben'],
-      comments: [{ author: 'ann', body: 'Yes.', createdAt: '2026-01-02' }],
+      comments: [
+        { author: 'ann', body: 'Yes.\nNow.', createdAt: '2026-01-02' },
+        { author: '', body: '', createdAt: '2026-01-03' },
+      ],
     });
   });
 });

@@ -9,7 +9,10 @@ export interface Git {
    */
   readonly fetchBundle: (file: string, branch: string) => string;
   readonly isAncestor: (older: string, newer: string) => boolean;
-  /** Each path that a commit changes, also when a later commit changes it back. */
+  /**
+   * Each path that a commit after `from` changes, also when a later commit
+   * changes it back. `from` must be an ancestor of `to`.
+   */
   readonly changedPaths: (from: string, to: string) => string[];
   readonly commitMessages: (from: string, to: string) => string;
   readonly output: (args: readonly string[]) => string;

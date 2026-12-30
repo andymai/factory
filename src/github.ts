@@ -21,7 +21,7 @@ interface RestIssue {
   readonly title: string;
   readonly body: string | null;
   readonly html_url: string;
-  readonly user: { readonly login: string };
+  readonly user: { readonly login: string } | null;
   readonly state: string;
   readonly pull_request?: unknown;
   readonly labels: readonly { readonly name: string }[];
@@ -43,14 +43,17 @@ const api = (args: readonly string[], token?: string): string =>
     maxBuffer: 64 * 1024 * 1024,
   });
 
-/** Uses the GitHub CLI, which reads the App's token from `GH_TOKEN`. */
+/**
+ * Uses the GitHub CLI, which reads the App's token from `GH_TOKEN`. The API can
+ * leave out the user of a deleted account, and an empty name is never trusted.
+ */
 export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub {
   const readComments = (issue: number): Issue['comments'] =>
     api([
       '--paginate',
       `repos/${repo}/issues/${issue}/comments?per_page=100`,
       '--jq',
-      '.[] | {author: .user.login, body: (.body // ""), createdAt: .created_at} | tojson',
+      '.[] | {author: (.user.login // ""), body: (.body // ""), createdAt: .created_at} | tojson',
     ])
       .split('\n')
       .filter(Boolean)
@@ -70,7 +73,7 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
         title: issue.title,
         body: issue.body ?? '',
         url: issue.html_url,
-        author: issue.user.login,
+        author: issue.user?.login ?? '',
         isOpen: issue.state === 'open',
         isPullRequest: issue.pull_request !== undefined,
         labels: issue.labels.map(({ name }) => name),
