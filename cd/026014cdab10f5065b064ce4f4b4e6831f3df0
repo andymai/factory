@@ -1,0 +1,14 @@
+prompts/worker.md
+  h_b755e1950659f4 61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd026014cdab10f5065b064ce4f4b4e6831f3df0",
+  "prompts": {},
+  "humans": {
+    "h_b755e1950659f4": {
+      "author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
