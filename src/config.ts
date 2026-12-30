@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { asFields, type Fields } from './json.ts';
 import { isPattern } from './patterns.ts';
 
 /** The project's folder. No agent change under .github/ is published, so only a person edits it. */
@@ -76,19 +77,16 @@ const CONFIG_KEYS = [
   'limits',
 ] as const satisfies readonly (keyof ProjectConfig)[];
 
-type Fields = Readonly<Record<string, unknown>>;
-
 const fail = (message: string): never => {
   throw new Error(`${PROJECT_DIR}/config.json: ${message}`);
 };
 
 function object(value: unknown, name: string, allowed: readonly string[]): Fields {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    return fail(`${name} must be an object.`);
-  }
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
+  const fields = asFields(value);
+  if (fields === null) return fail(`${name} must be an object.`);
+  const unknown = Object.keys(fields).filter((key) => !allowed.includes(key));
   if (unknown.length > 0) fail(`${name} has the unknown key "${unknown.join('", "')}".`);
-  return value as Fields;
+  return fields;
 }
 
 function strings(
