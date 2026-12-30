@@ -32,8 +32,8 @@ export interface PullDetails {
   /** The last commit of the branch. */
   readonly head: string;
   readonly isFork: boolean;
-  /** The text that a review has next to its comments on lines. */
-  readonly reviews: readonly Comment[];
+  /** The text that a review has next to its comments on lines, and the commit that it is for. */
+  readonly reviews: readonly (Comment & { readonly commit?: string })[];
   readonly reviewComments: readonly ReviewComment[];
   readonly failedChecks: readonly FailedCheck[];
 }
@@ -50,7 +50,7 @@ export function refuseFix(
   return holdReason(pull, config);
 }
 
-const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
+export const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
   isTrusted(author, config) || config.reviewers.includes(author);
 
 /**

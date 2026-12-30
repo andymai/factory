@@ -25,7 +25,7 @@ export type Step =
   | { readonly step: 'fix' | 'person'; readonly reasons: readonly string[] };
 
 /** The first run and one more, because a check can fail by chance. */
-const MAX_RUNS = 2;
+export const MAX_RUNS = 2;
 
 type Rules = Pick<ProjectConfig, 'requiredChecks' | 'limits'>;
 

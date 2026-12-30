@@ -1,7 +1,7 @@
 import type { ProjectConfig } from './config.ts';
 import { refuseFix } from './fix.ts';
 import type { GitHub, OpenPull, WorkerRun } from './github.ts';
-import { LABELS, priorityOf, refuseWork, type IssueState } from './issue.ts';
+import { HANDOFF, LABELS, priorityOf, refuseWork, type IssueState } from './issue.ts';
 
 /** The time limits of both jobs in `worker.yml`. After it, a run without a result is over. */
 export const WORKER_MINUTES = 130;
@@ -64,6 +64,7 @@ const waitingPulls = (
   now: number
 ): readonly number[] =>
   pulls
+    .filter(({ labels }) => !labels.includes(HANDOFF))
     .filter((pull) => now - pull.openedAt > hours * HOUR && refuseFix(pull, pull, config) === null)
     .map(({ number }) => number);
 

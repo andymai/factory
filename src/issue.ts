@@ -34,6 +34,9 @@ export const LABELS = {
   failed: 'factory:failed',
 } as const;
 
+/** A person has the pull request now. It is not in `LABELS`, because those are for issues. */
+export const HANDOFF = 'factory:handoff';
+
 /** The part of a label after `priority:`. A later one is more important. */
 const PRIORITIES = ['low', 'medium', 'high', 'critical'];
 

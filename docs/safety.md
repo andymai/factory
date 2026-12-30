@@ -9,6 +9,8 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 | `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.   |
 | `GITHUB_TOKEN`, read actions, contents and issues   | Work    | The steps that read the task, and Claude Code          |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                    |
+| `GITHUB_TOKEN`, write actions                       | Act     | The step of the gate that acts. No agent runs here.    |
+| App token, write issues and pull requests           | Act     | The same step. The job that decides has no secret.     |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file.  |
 | `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. Optional without `personAsAuthor`. |
 
@@ -32,7 +34,8 @@ A run can also start with the number of a pull request. This works only on a pub
 | From an issue, only text of trusted authors reaches the agent                                                                                  | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
 | On a pull request, only comments of trusted authors and of the `reviewers` reach the agent, and only a branch of the factory starts a run      | [`fix.test.ts`](../src/fix.test.ts)                                                      |
 | The log of a check reaches the agent only when each account that started its run is trusted                                                    | [`fix.test.ts`](../src/fix.test.ts)                                                      |
-| Only the job of the queue gives itself a token that can write. Each action has a fixed commit, except the call of this repo to its own worker. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
+| Only the queue and the gate give a job a token that can write. Each action has a fixed commit, except the calls of this repo to its own files. | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
+| The gate acts only on pull requests of the factory, and it reads no score from a stranger                                                      | [`decide.test.ts`](../src/decide.test.ts)                                                |
 | Only the agent step gets the Claude token, and the agent's commands do not get it                                                              | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
 | The agent does not run without its isolation, or while one of four known ways leads out of it                                                  | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
 | The scripts after the agent use no program or setting that it could change, and no step after it holds a secret                                | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |

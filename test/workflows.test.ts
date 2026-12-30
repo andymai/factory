@@ -2,13 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { LABELS } from '../src/issue.ts';
 import { canWrite, readWorkflow, workflowFiles } from './workflows.ts';
 
-/** The only call that follows a branch. docs/reusable-workflows.md gives the reason. */
-const OWN_WORKER = 'andymai/factory/.github/workflows/worker.yml@main';
+/** The only calls that follow a branch. docs/reusable-workflows.md gives the reason. */
+const OWN_CALL = /^andymai\/factory\/\.github\/workflows\/(?:worker|gate)\.yml@main$/;
 
-/** The App cannot start a workflow, so the queue does it with the token of its own job. */
+/** The App cannot start a workflow, so the queue and the gate do it with their own token. */
 const QUEUE = '.github/workflows/queue.yml';
 const QUEUE_RIGHTS = {
   dispatch: { actions: 'write', checks: 'read', contents: 'read', issues: 'write' },
+};
+const RIGHTS: Readonly<Record<string, object>> = {
+  [QUEUE]: QUEUE_RIGHTS,
+  '.github/workflows/gate.yml': { act: { actions: 'write', contents: 'read' } },
+  '.github/workflows/factory-gate.yml': {
+    gate: { actions: 'write', checks: 'read', contents: 'read', issues: 'read' },
+  },
 };
 
 describe('the queue', () => {
@@ -36,10 +43,10 @@ describe.each(workflowFiles)('%s', (path) => {
     expect(permissions).toEqual({ contents: 'read' });
   });
 
-  it('has no job that gives itself a token that can write, except the queue', () => {
+  it('has no job that gives itself a token that can write, except the queue and the gate', () => {
     const writers = Object.entries(jobs).filter(([, job]) => canWrite(job.permissions));
     const rights = Object.fromEntries(writers.map(([name, job]) => [name, job.permissions]));
-    expect(rights).toEqual(path === QUEUE ? QUEUE_RIGHTS : {});
+    expect(rights).toEqual(RIGHTS[path] ?? {});
   });
 
   it('pins each action to a full commit SHA', () => {
@@ -47,7 +54,7 @@ describe.each(workflowFiles)('%s', (path) => {
       ...(job.uses === undefined ? [] : [job.uses]),
       ...(job.steps ?? []).flatMap((step) => step.uses ?? []),
     ]);
-    const others = actions.filter((uses) => uses !== OWN_WORKER);
+    const others = actions.filter((uses) => !OWN_CALL.test(uses));
     expect(others.filter((uses) => !/^[\w./-]+@[0-9a-f]{40}$/.test(uses))).toEqual([]);
   });
 

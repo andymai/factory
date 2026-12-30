@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { readProject } from './config.ts';
+import { act, decide, type Action } from './decide.ts';
 import { openGit } from './git.ts';
 import { openGitHub } from './github.ts';
 import { branchName } from './issue.ts';
@@ -47,11 +48,22 @@ const github = () =>
   openGitHub({
     repo: env('GITHUB_REPOSITORY'),
     personalToken: process.env.FACTORY_PR_TOKEN || null,
+    actionsToken: process.env.ACTIONS_TOKEN,
     note,
   });
 
 /** Each command runs in a checkout of the project's default branch. */
 const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
+  act: () => {
+    const actions = JSON.parse(process.env.ACTIONS ?? '') as Action[];
+    act(actions, readProject('.').config, github(), note);
+  },
+  decide: () => {
+    const { config } = readProject('.');
+    const actions = decide(env('BASE'), config, github(), note, Date.now());
+    // Without an action, the output is empty, and the second job does not start.
+    setOutput('actions', actions.length > 0 ? JSON.stringify(actions) : '');
+  },
   dispatch: () => {
     const { config } = readProject('.');
     const { ISSUE: issue = '', LABEL: label = '', SENDER: sender = '' } = process.env;
