@@ -1,5 +1,6 @@
 import { LABELS } from './issue.ts';
 import { parseFields } from './json.ts';
+import { cutText } from './text.ts';
 
 /** What the agent says at its end, in `.factory/result.json`. */
 export type AgentResult =
@@ -44,7 +45,7 @@ export interface Report {
  * The App posts the comment, so a reader must see which words are the agent's.
  * Text in the repository can steer the agent, also to ask for a secret.
  */
-const quote = (text: string): string => text.trim().replace(/^/gm, '> ');
+const quote = (text: string): string => cutText(text.trim()).replace(/^/gm, '> ');
 
 /** A pull request speaks for itself, because GitHub links it on the issue. */
 export function reportOutcome(outcome: Outcome, maintainer: string, runUrl: string): Report {

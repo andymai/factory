@@ -1,3 +1,5 @@
+import { cutText } from './text.ts';
+
 const CONVENTIONAL =
   /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?<text>.+)$/;
 
@@ -30,6 +32,6 @@ export function chooseTitle(issueTitle: string, agentTitle: string | null): stri
  * `Closes` line.
  */
 export function composeBody(agentBody: string | null, issue: number, runUrl: string): string {
-  const body = agentBody?.trim() || '_The worker wrote no text for this pull request._';
+  const body = cutText(agentBody?.trim() || '_The worker wrote no text for this pull request._');
   return `Closes #${issue}. The factory worker opened this pull request in [this run](${runUrl}).\n\n${body}\n`;
 }
