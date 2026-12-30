@@ -1,0 +1,58 @@
+src/github.test.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 32-60,79-81,91-93,161,165,178-207
+  s_d24a3fa45459cf::t_642893ff7b5dd1 208-209
+.github/workflows/queue.yml
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 1-61
+src/main.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 11,55-56
+src/publish.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 27
+.github/workflows/worker.yml
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 188-189
+README.md
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 25,29-30,35,95,124
+src/queue.test.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 1-104,132-153
+  s_d24a3fa45459cf::t_630d6a8f89340a 105-129,131
+  s_d24a3fa45459cf::t_722d662c112662 130
+docs/safety.md
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 9,32
+src/config.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 13,45-46,150-151,157
+docs/project-files.md
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 28,39-47
+  s_d24a3fa45459cf::t_df90d6ea96767d 48
+test/workflows.test.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 7-12,21,23-24
+src/github.ts
+  s_d24a3fa45459cf::t_f8cc4625fc5902 3,91-92
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 5-7,19-28,30,67-81,89,93-100,122,144-169,171,173,175
+  s_d24a3fa45459cf::t_8f75a77b8ab098 4
+src/issue.ts
+  s_d24a3fa45459cf::t_f8cc4625fc5902 71,79
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 22-28,30-31
+test/template.test.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 32
+.github/actionlint.yaml
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 9-12
+src/config.test.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 6-7,23,29,48,64
+src/queue.ts
+  s_d24a3fa45459cf::t_e1ebeafef69e6c 1-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9afac1be400a6744b629a521b5a8c10b085d0c6",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
