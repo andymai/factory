@@ -57,8 +57,8 @@ export function decide(found: Found, replaceSecrets = false): Plan {
     if (found.setupBranch === null) steps.push({ kind: 'pull', files });
     notes.push(
       found.setupBranch !== null && found.setupBranch.pull === null
-        ? `By hand: the branch ${SETUP_BRANCH} has no open pull request. Open one, or delete the branch and run this command again.`
-        : `By hand: choose the values that ${found.setupBranch?.pull ?? 'the pull request'} lists, and merge it. Then run this command again.`
+        ? `By hand: the branch ${SETUP_BRANCH} has no open pull request. Delete the branch, and run this command again.`
+        : `By hand: do what the text of ${found.setupBranch?.pull ?? 'the pull request'} says, and merge it. Then run this command again.`
     );
     return { steps, notes };
   }

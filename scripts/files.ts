@@ -28,6 +28,6 @@ export function pullText(files: ReadonlyMap<string, string>): string {
           choices.join('\n'),
         ]
       : []),
-    'After the merge, run the setup command again. It turns the factory on.',
+    'After the merge, run the setup command again. It does the steps that are left.',
   ].join('\n\n');
 }

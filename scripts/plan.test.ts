@@ -33,11 +33,13 @@ describe('decide', () => {
 
   it.each([
     ['names the open pull request', 'https://pull', 'https://pull'],
-    ['names the branch when it has no open pull request', null, 'delete the branch'],
+    ['names the branch when it has no open pull request', null, 'Delete the branch'],
   ])('%s, and opens no second one', (_name, pull, text) => {
     const { steps, notes } = decide({ ...NEW, secrets: SECRETS, setupBranch: { pull } });
     expect(steps).toEqual([]);
     expect(notes).toEqual([expect.stringContaining(text)]);
+    // An old branch can be merged already, and a pull request can have no value to choose.
+    expect(notes.join()).not.toMatch(/open one|choose/i);
   });
 
   it('sets each secret again only when a person asks for it', () => {

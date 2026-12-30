@@ -35,6 +35,8 @@ interface Project {
   readonly rest: boolean;
   readonly admin?: boolean;
   readonly enabled?: string;
+  /** The link of an open pull request with the files. */
+  readonly pull?: string;
 }
 const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
@@ -42,12 +44,12 @@ const COMPLETE: Project = { files: true, rest: true };
 
 function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const folder = aFolder();
-  const { files, rest, admin = true, enabled = 'true' } = project;
+  const { files, rest, admin = true, enabled = 'true', pull } = project;
   const file = files ? { oid: '1' } : null;
   const repository = {
     viewerCanAdminister: admin,
     defaultBranchRef: { name: 'trunk', target: { oid: 'abc', tree: { oid: 'def' } } },
-    setup: null,
+    setup: pull ? { associatedPullRequests: { nodes: [{ url: pull }] } } : null,
     runner: rest ? { name: 'factory/runner' } : null,
     ...Object.fromEntries(FILES.map((_, index) => [`file${index}`, file])),
   };
@@ -107,6 +109,13 @@ describe('setup', () => {
     expect(output).toContain('https://pull');
     // The branch of the worker, the ruleset and the variable wait for the merge.
     expect(changes.filter((line) => line.includes('POST'))).toHaveLength(4);
+  });
+
+  it('opens no second pull request while the first one is open', () => {
+    const { status, output, changes } = setup({ ...NEW, pull: 'https://first' });
+    expect(status).toBe(0);
+    expect(output).toContain('https://first');
+    expect(changes.filter((line) => line.includes('POST'))).toEqual([]);
   });
 
   it('sets the secrets of a complete project again with --replace-secrets', () => {

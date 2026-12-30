@@ -32,5 +32,7 @@ describe('pullText', () => {
     const text = pullText(new Map([['.github/workflows/factory.yml', 'name: Factory']]));
     expect(text).toContain('.github/workflows/factory.yml');
     expect(text).not.toMatch(/config\.json|notes\.md|choose/);
+    // A factory that a person stopped stays off.
+    expect(text).not.toContain('turns the factory on');
   });
 });
