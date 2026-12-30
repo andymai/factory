@@ -4,5 +4,5 @@
   "singleQuote": true,
   "trailingComma": "es5",
   "sortPackageJson": false,
-  "ignorePatterns": ["package-lock.json"]
+  "ignorePatterns": ["package-lock.json", ".mcp.json"]
 }
