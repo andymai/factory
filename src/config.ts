@@ -23,6 +23,8 @@ export interface AppIdentity {
 export interface ProjectConfig {
   /** People whose issues and comments the agent may read. The first one gets the mentions. */
   readonly maintainers: readonly string[];
+  /** Accounts whose reviews of a pull request the agent may read, also bots. */
+  readonly reviewers: readonly string[];
   readonly app: AppIdentity;
   /** The Node.js version of the project, for a project that needs one. */
   readonly node: string | null;
@@ -76,6 +78,7 @@ const SAFE_COMMAND = /^[\w@./:=-]+(?: [\w@./:=-]+)*$/;
 
 const CONFIG_KEYS = [
   'maintainers',
+  'reviewers',
   'app',
   'node',
   'setup',
@@ -173,12 +176,19 @@ export function parseConfig(text: string): ProjectConfig {
   const config = object(value, 'the file', CONFIG_KEYS);
   const maintainers = strings(config.maintainers, 'maintainers', (name) => /^[\w-]+$/.test(name));
   if (maintainers.length === 0) fail('"maintainers" must name at least one person.');
+  const app = parseApp(config.app);
+  const reviewers = strings(config.reviewers, 'reviewers', (name) =>
+    /^[\w-]+(?:\[bot\])?$/.test(name)
+  );
+  // A comment of the App counts as the answer to a finding, so its own findings would get lost.
+  if (reviewers.includes(app.login)) fail('"reviewers" must not name the App.');
   const commands = strings(config.commands, 'commands', (command) => SAFE_COMMAND.test(command));
   const unsafe = commands.find(isUnsafe);
   if (unsafe !== undefined) fail(`"commands" must not allow "${unsafe}".`);
   return {
     maintainers,
-    app: parseApp(config.app),
+    reviewers,
+    app,
     node: parseNode(config.node),
     setup: strings(config.setup, 'setup'),
     commands,

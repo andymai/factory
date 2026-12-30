@@ -5,7 +5,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { readProject } from './config.ts';
 import { openGit } from './git.ts';
 import { openGitHub } from './github.ts';
-import { prepare } from './prepare.ts';
+import { branchName } from './issue.ts';
+import { prepare, prepareFix } from './prepare.ts';
 import { publish } from './publish.ts';
 import { dispatch } from './queue.ts';
 import { describeSession } from './session.ts';
@@ -40,8 +41,7 @@ function issueNumber(): number {
  * what gets pushed. A second attempt of the work makes other commits, so it gets
  * its own branch. A second attempt of the publish job finds the first branch.
  */
-const branch = (): string =>
-  `factory/issue-${issueNumber()}-${env('GITHUB_RUN_ID')}-${env('WORK_ATTEMPT')}`;
+const branch = (): string => branchName(issueNumber(), env('GITHUB_RUN_ID'), env('WORK_ATTEMPT'));
 
 const github = () =>
   openGitHub({
@@ -55,11 +55,17 @@ const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
   dispatch: () =>
     dispatch(env('BASE'), readProject('.').config, { github: github(), note, now: Date.now() }),
   prepare: () => {
-    const { files, outputs } = prepare(github().readIssue(issueNumber()), readProject('.'), {
+    const api = github();
+    const task = api.readIssue(issueNumber());
+    const project = readProject('.');
+    const start = {
       template: readFileSync(join(import.meta.dirname, '../prompts/worker.md'), 'utf8'),
       base: env('BASE'),
       branch: branch(),
-    });
+    };
+    const { files, outputs } = task.isPullRequest
+      ? prepareFix(task, project, start, api)
+      : prepare(task, project, start);
     mkdirSync('.factory', { recursive: true });
     for (const [name, text] of Object.entries(files)) writeFileSync(join('.factory', name), text);
     appendFileSync(join('.git', 'info', 'exclude'), '/.factory/\n');

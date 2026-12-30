@@ -55,7 +55,7 @@ export function planQueue(state: QueueState, config: ProjectConfig, now: number)
 }
 
 export interface QueueServices {
-  readonly github: Omit<GitHub, 'readIssue' | 'comment' | 'openPull'>;
+  readonly github: Omit<GitHub, 'readIssue' | 'readPull' | 'comment' | 'openPull'>;
   readonly note: (line: string) => void;
   readonly now: number;
 }

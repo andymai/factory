@@ -11,6 +11,7 @@ describe('parseConfig', () => {
   it('needs only the maintainers and the App', () => {
     expect(parse({})).toEqual({
       ...MINIMAL,
+      reviewers: [],
       node: null,
       setup: [],
       commands: [],
@@ -35,6 +36,7 @@ describe('parseConfig', () => {
 
   it('reads each setting of a project', () => {
     const settings = {
+      reviewers: ['checker[bot]', 'ben'],
       node: '24',
       setup: ['make deps && make fonts'],
       commands: ['make test', 'cargo clippy'],
@@ -51,6 +53,8 @@ describe('parseConfig', () => {
   it.each([
     ['no maintainers', { maintainers: [] }, '"maintainers" must name at least one person'],
     ['a bot as a maintainer', { maintainers: ['x[bot]'] }, '"maintainers" has an entry'],
+    ['a reviewer with a space', { reviewers: ['x y'] }, '"reviewers" has an entry'],
+    ['the App as a reviewer', { reviewers: [APP.login] }, '"reviewers" must not name the App'],
     ['no App', { app: undefined }, '"app" must be an object'],
     ['a person as the App', { app: { ...APP, login: 'ann' } }, '"app.login" must be the bot'],
     ['a key with a spelling mistake', { refusedPath: ['x'] }, 'unknown key "refusedPath"'],

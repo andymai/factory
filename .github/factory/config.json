@@ -1,5 +1,6 @@
 {
   "maintainers": ["andymai"],
+  "reviewers": ["greptile-apps[bot]"],
   "app": { "id": 6139412, "login": "daiku-kun[bot]", "userId": 367112255 },
   "node": "26",
   "setup": ["npm ci"],

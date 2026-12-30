@@ -46,6 +46,16 @@ export function isTrusted(login: string, { maintainers, app }: Trust): boolean {
   return name === app.login || maintainers.includes(name);
 }
 
+/** The branch for the work of one run on an issue. */
+export const branchName = (issue: number, run: string, attempt: string): string =>
+  `factory/issue-${issue}-${run}-${attempt}`;
+
+/** The issue of a branch with such a name, or null for each other branch. */
+export function issueOfBranch(branch: string): number | null {
+  const issue = /^factory\/issue-([1-9]\d*)-\d+-\d+$/.exec(branch)?.[1];
+  return issue === undefined ? null : Number(issue);
+}
+
 /** Completes a sentence that starts with the issue: why a person keeps it from the factory. */
 export function holdReason(
   { labels, assignees }: Pick<Issue, 'labels' | 'assignees'>,
@@ -57,11 +67,17 @@ export function holdReason(
   return assignee === undefined ? null : `is assigned to ${assignee}`;
 }
 
-/** Completes the same sentence: why the worker must not start on the issue. */
-export function refuseWork(issue: IssueState, config: ProjectConfig): string | null {
+/** Completes the same sentence: why the agent must not get the issue as its task. */
+export function refuseTask(issue: IssueState, config: ProjectConfig): string | null {
   if (issue.isPullRequest) return 'is a pull request';
   if (!issue.isOpen) return 'is closed';
   if (!isTrusted(issue.author, config)) return 'is not by a trusted author';
-  if (issue.labels.includes(LABELS.prOpen)) return `has the ${LABELS.prOpen} label`;
   return holdReason(issue, config);
+}
+
+/** Completes the same sentence: why the worker must not start on the issue. */
+export function refuseWork(issue: IssueState, config: ProjectConfig): string | null {
+  const reason = refuseTask(issue, config);
+  if (reason !== null) return reason;
+  return issue.labels.includes(LABELS.prOpen) ? `has the ${LABELS.prOpen} label` : null;
 }

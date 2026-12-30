@@ -18,6 +18,15 @@ const COMMENTS = [
   { user: { login: 'ann' }, body: 'Yes.\nNow.', created_at: '2026-01-02' },
   { user: null, body: null, created_at: '2026-01-03' },
 ];
+const REVIEWS = [
+  { user: { login: 'ann' }, body: 'Good.', submitted_at: '2026-01-02', state: 'APPROVED' },
+  { user: { login: 'ann' }, body: '', submitted_at: '2026-01-03' },
+  { user: { login: 'ann' }, body: 'Bad.', submitted_at: '2026-01-04', state: 'DISMISSED' },
+];
+const LINE_COMMENTS = [
+  { ...COMMENTS[0], id: 1, path: 'a.ts', line: 3 },
+  { ...COMMENTS[1], id: 2, path: 'a.ts', line: null, in_reply_to_id: 1 },
+];
 const PULL = { title: 'fix: a', body: 'Text', head: 'factory/issue-5-1', base: 'main' };
 
 /** What GitHub answers to the requests of the queue, by a part of the path. */
@@ -53,7 +62,8 @@ const ANSWERS = {
 /** Puts a stand-in for `gh` in front, which logs each call with its token. */
 function withGh(
   personalToken: string | null = null,
-  open = ''
+  open = '',
+  headRepo: { id: number } | null = { id: 1 }
 ): {
   github: GitHub;
   notes: string[];
@@ -63,6 +73,10 @@ function withGh(
   const log = join(folder, 'log');
   writeFileSync(join(folder, 'issue'), JSON.stringify(ISSUE));
   writeFileSync(join(folder, 'comments'), JSON.stringify(COMMENTS));
+  const pull = { head: { ref: 'factory/issue-5-1-1', repo: headRepo }, base: { repo: { id: 1 } } };
+  writeFileSync(join(folder, 'pull'), JSON.stringify(pull));
+  writeFileSync(join(folder, 'reviews'), JSON.stringify(REVIEWS));
+  writeFileSync(join(folder, 'lines'), JSON.stringify(LINE_COMMENTS));
   for (const [index, answer] of Object.values(ANSWERS).entries()) {
     writeFileSync(join(folder, `answer-${index}`), JSON.stringify(answer));
   }
@@ -71,6 +85,9 @@ echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
   github_pat_old* | *DELETE*failed | *title=bad*) exit 1 ;;
   *state=open*) echo ${open} ;;
+  *pulls/7/reviews?per_page*) jq -r "\${@: -1}" '${folder}/reviews' ;;
+  *pulls/7/comments?per_page*) jq -r "\${@: -1}" '${folder}/lines' ;;
+  *pulls/7) cat '${folder}/pull' ;;
   *comments?per_page*) jq -r "\${@: -1}" '${folder}/comments' ;;
 ${Object.keys(ANSWERS)
   .map((path, index) => `  *'${path}'*) jq -r "\${@: -1}" '${folder}/answer-${index}' ;;`)
@@ -109,6 +126,33 @@ describe('readIssue', () => {
         { author: '', body: '', createdAt: '2026-01-03' },
       ],
     });
+  });
+});
+
+describe('readPull', () => {
+  it('reads the branch, the reviews with a text, and the comments on lines', () => {
+    const place = { path: 'a.ts', createdAt: '2026-01-02' };
+    expect(withGh().github.readPull(7)).toEqual({
+      branch: 'factory/issue-5-1-1',
+      isFork: false,
+      reviews: [{ author: 'ann', body: 'Good.', createdAt: '2026-01-02', state: 'APPROVED' }],
+      reviewComments: [
+        { ...place, id: 1, replyTo: null, line: 3, author: 'ann', body: 'Yes.\nNow.' },
+        {
+          path: 'a.ts',
+          createdAt: '2026-01-03',
+          id: 2,
+          replyTo: 1,
+          line: null,
+          author: '',
+          body: '',
+        },
+      ],
+    });
+  });
+
+  it.each([{ id: 2 }, null])('sees a fork when the branch is in the repository %j', (headRepo) => {
+    expect(withGh(null, '', headRepo).github.readPull(7).isFork).toBe(true);
   });
 });
 
