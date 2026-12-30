@@ -1,0 +1,30 @@
+.github/workflows/worker.yml
+  s_01efaecd3158e0::t_8030cb3fdc4902 77-106
+  s_01efaecd3158e0::t_5a84d7012a86e7 1-76,107-132
+test/worker-runner.test.ts
+  s_01efaecd3158e0::t_8030cb3fdc4902 2-107,112-113,125,130,135,142-143
+  s_01efaecd3158e0::t_758f0d7c14b48a 108-111
+  s_01efaecd3158e0::t_657805ca093cd3 1,114-124,126-129,131-134,136-141
+.github/actionlint.yaml
+  s_01efaecd3158e0::t_07238b2fb306f9 1-8
+test/steps.ts
+  s_01efaecd3158e0::t_90aab18fd95495 1-34
+test/workflows.ts
+  s_01efaecd3158e0::t_12798fcdb72407 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6aae9ba408a99f308d326ce25c086f67ac2ed682",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
