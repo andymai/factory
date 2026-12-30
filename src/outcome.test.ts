@@ -6,7 +6,10 @@ describe('parseResult', () => {
     ['{"status":"ready"}', { status: 'ready', title: null }],
     ['{"status":"ready","title":" fix: x "}', { status: 'ready', title: 'fix: x' }],
     ['{"status":"blocked","question":" Which? "}', { status: 'blocked', question: 'Which?' }],
-    ['{"status":"failed","reason":"No."}', { status: 'failed', reason: 'No.' }],
+    [
+      '{"status":"failed","reason":"No."}',
+      { status: 'failed', reason: 'The agent gives this reason:', agentText: 'No.' },
+    ],
   ])('reads %s', (text, result) => {
     expect(parseResult(text)).toEqual(result);
   });
@@ -36,10 +39,10 @@ describe('reportOutcome', () => {
   });
 
   it('asks the question of the agent, and says how to go on', () => {
-    const { label, comment } = report({ status: 'blocked', question: 'Which one?' });
+    const { label, comment } = report({ status: 'blocked', question: 'Which one?\n\nA or B?' });
     expect(label).toBe('factory:blocked');
     expect(comment).toContain('@ann I need an answer');
-    expect(comment).toContain('\n\nWhich one?\n\n');
+    expect(comment).toContain('\n\n> Which one?\n> \n> A or B?\n\nAnswer here');
     expect(comment).toContain('start the worker on this issue again');
   });
 
@@ -48,5 +51,14 @@ describe('reportOutcome', () => {
     expect(label).toBe('factory:failed');
     expect(comment).toContain('@ann I stopped without a pull request. No commits.');
     expect(comment).toContain('Run log: https://run');
+  });
+
+  it('shows which words are from the agent', () => {
+    const { comment } = report({
+      status: 'failed',
+      reason: 'Too large.',
+      agentText: '<!-- a\nb\n',
+    });
+    expect(comment).toContain(' Too large.\n\n> <!-- a\n> b\n\nRun log: https://run');
   });
 });

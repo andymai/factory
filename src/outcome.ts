@@ -5,7 +5,14 @@ import { parseFields } from './json.ts';
 export type AgentResult =
   | { readonly status: 'ready'; readonly title: string | null }
   | { readonly status: 'blocked'; readonly question: string }
-  | { readonly status: 'failed'; readonly reason: string };
+  | Failure;
+
+export interface Failure {
+  readonly status: 'failed';
+  readonly reason: string;
+  /** Words of the agent that belong to the reason. */
+  readonly agentText?: string | null;
+}
 
 export type Outcome =
   | { readonly status: 'pr_opened'; readonly pr: number }
@@ -22,7 +29,9 @@ export function parseResult(text: string | null): AgentResult | null {
   const reason = field('reason');
   if (result?.status === 'ready') return { status: 'ready', title: field('title') };
   if (result?.status === 'blocked' && question !== null) return { status: 'blocked', question };
-  if (result?.status === 'failed' && reason !== null) return { status: 'failed', reason };
+  if (result?.status === 'failed' && reason !== null) {
+    return { status: 'failed', reason: 'The agent gives this reason:', agentText: reason };
+  }
   return null;
 }
 
@@ -30,6 +39,12 @@ export interface Report {
   readonly label: string;
   readonly comment: string | null;
 }
+
+/**
+ * The App posts the comment, so a reader must see which words are the agent's.
+ * Text in the repository can steer the agent, also to ask for a secret.
+ */
+const quote = (text: string): string => text.trim().replace(/^/gm, '> ');
 
 /** A pull request speaks for itself, because GitHub links it on the issue. */
 export function reportOutcome(outcome: Outcome, maintainer: string, runUrl: string): Report {
@@ -39,12 +54,12 @@ export function reportOutcome(outcome: Outcome, maintainer: string, runUrl: stri
     case 'blocked':
       return {
         label: LABELS.blocked,
-        comment: `@${maintainer} I need an answer before I can finish this task.\n\n${outcome.question}\n\nAnswer here, then start the worker on this issue again. It reads your answer.`,
+        comment: `@${maintainer} I need an answer before I can finish this task.\n\n${quote(outcome.question)}\n\nAnswer here, then start the worker on this issue again. It reads your answer.`,
       };
     case 'failed':
       return {
         label: LABELS.failed,
-        comment: `@${maintainer} I stopped without a pull request. ${outcome.reason}\n\nRun log: ${runUrl}\n\nTo try again, start the worker on this issue again. It reads each comment that you add here.`,
+        comment: `@${maintainer} I stopped without a pull request. ${outcome.reason}${outcome.agentText ? `\n\n${quote(outcome.agentText)}` : ''}\n\nRun log: ${runUrl}\n\nTo try again, start the worker on this issue again. It reads each comment that you add here.`,
       };
   }
 }
