@@ -44,21 +44,15 @@ const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
 const isOpen = (thread: readonly ReviewComment[], config: ProjectConfig): boolean =>
   thread.findLast((comment) => isReadable(comment, config))?.author !== config.app.login;
 
-/** A stranger can ask a review bot to say something, so its comments after theirs stay out. */
-function readableComments(thread: readonly ReviewComment[], config: ProjectConfig) {
-  const stranger = thread.findIndex((comment) => !isReadable(comment, config));
-  return thread.filter(
-    ({ author }, index) =>
-      isTrusted(author, config) ||
-      (config.reviewers.includes(author) && (stranger === -1 || index < stranger))
-  );
-}
+/** A stranger can ask a review bot for an answer and then delete the question, so answers stay out. */
+const isShown = (comment: ReviewComment, config: ProjectConfig): boolean =>
+  comment.replyTo === null ? isReadable(comment, config) : isTrusted(comment.author, config);
 
 function openThreads(comments: readonly ReviewComment[], config: ProjectConfig) {
   const threads = Map.groupBy(comments, ({ id, replyTo }) => replyTo ?? id);
   return [...threads.values()]
     .filter((thread) => isOpen(thread, config))
-    .map((thread) => readableComments(thread, config))
+    .map((thread) => thread.filter((comment) => isShown(comment, config)))
     .filter((thread) => thread.length > 0);
 }
 
