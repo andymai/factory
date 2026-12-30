@@ -185,6 +185,10 @@ describe('countToday', () => {
     expect(countToday([{ number: 3, since: midnight - 1 }], [], NOW)).toBe(0);
     // The title of a run can miss the number, and the run still counts one time.
     expect(countToday([labeled(3)], [aRun(null)], NOW)).toBe(1);
+    // It is the run of one issue only, and never of an issue that got its label later.
+    expect(countToday([labeled(3), labeled(4)], [aRun(null)], NOW)).toBe(2);
+    const runs = [aRun(null, false, labeled(0, 4).since), aRun(null, false, labeled(0, 3).since)];
+    expect(countToday([labeled(3, 5), labeled(4, 2)], runs, NOW)).toBe(3);
   });
 });
 

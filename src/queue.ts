@@ -41,9 +41,18 @@ export function countToday(
   now: number
 ): number {
   const midnight = new Date(now).setUTCHours(0, 0, 0, 0);
-  const isShown = ({ number, since }: RunningIssue): boolean =>
-    runs.some(({ issue, createdAt }) => (issue ?? number) === number && createdAt >= since);
-  const hidden = running.filter((issue) => issue.since >= midnight && !isShown(issue));
+  // Each run without a number can be the run of one issue. The latest label has the fewest of them.
+  const unnamed = runs.filter(({ issue }) => issue === null);
+  const isShown = ({ number, since }: RunningIssue): boolean => {
+    if (runs.some(({ issue, createdAt }) => issue === number && createdAt >= since)) return true;
+    const index = unnamed.findIndex(({ createdAt }) => createdAt >= since);
+    if (index !== -1) unnamed.splice(index, 1);
+    return index !== -1;
+  };
+  const hidden = running
+    .filter(({ since }) => since >= midnight)
+    .toSorted((a, b) => b.since - a.since)
+    .filter((issue) => !isShown(issue));
   return runs.filter(({ createdAt }) => createdAt >= midnight).length + hidden.length;
 }
 
