@@ -80,16 +80,6 @@ describe('planQueue', () => {
     });
   });
 
-  it('keeps the place of an issue when GitHub does not say when it got the label', () => {
-    expect(plan({ queued: queued(5), running: [{ number: 3, since: null }] })).toEqual({
-      release: [],
-      start: [],
-      notes: [
-        '#3 keeps its place, because GitHub does not say when it got the factory:running label.',
-      ],
-    });
-  });
-
   it('keeps the label before the time limit, and while the run is active', () => {
     expect(plan({ running: [labeled(3, WORKER_MINUTES - 1)] }).release).toEqual([]);
     expect(plan({ running: [labeled(3, 999)], activeRuns: [3] }).release).toEqual([]);
@@ -114,8 +104,9 @@ function dispatchWith(github: Partial<QueueServices['github']> = {}) {
         activeRuns: () => [],
         failingChecks: () => [],
         startWorker: (issue) => void calls.push(`start #${issue}`),
+        addLabel: (issue, label) => void calls.push(`#${issue} gets ${label}`),
         setOutcome: ({ number, labels }, label) =>
-          void calls.push(`#${number} gets ${label} for ${labels.join()}`),
+          void calls.push(`#${number} has only ${label}, not ${labels.join()}`),
         removeLabel: (issue, label) => void calls.push(`#${issue} loses ${label}`),
         ...github,
       },
@@ -134,19 +125,24 @@ describe('dispatch', () => {
     run();
     expect(calls).toEqual([
       '#3 loses factory:running',
-      '#5 gets factory:running for factory:queued',
+      '#5 gets factory:running',
       'start #5',
+      '#5 has only factory:running, not factory:queued',
     ]);
   });
 
-  it('puts an issue back in the queue when its run does not start', () => {
+  it('keeps an issue in the queue when its run does not start', () => {
     const { run, calls } = dispatchWith({ startWorker: refuse });
     expect(run).toThrow('GitHub refused.');
-    expect(calls.at(-1)).toBe('#5 gets factory:queued for factory:running');
+    expect(calls).toEqual([
+      '#3 loses factory:running',
+      '#5 gets factory:running',
+      '#5 loses factory:running',
+    ]);
   });
 
   it('starts no run for an issue that does not get the label', () => {
-    const { run, calls } = dispatchWith({ setOutcome: refuse });
+    const { run, calls } = dispatchWith({ addLabel: refuse });
     expect(run).toThrow('GitHub refused.');
     expect(calls).not.toContain('start #5');
   });

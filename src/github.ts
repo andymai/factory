@@ -16,13 +16,14 @@ export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
   /** All issues with the label, also the closed ones. */
   readonly listIssues: (label: string) => readonly IssueState[];
-  /** When the issue got the label the last time, in milliseconds, or null when GitHub does not say. */
-  readonly labeledAt: (issue: number, label: string) => number | null;
+  /** When the issue got the label the last time, in milliseconds. */
+  readonly labeledAt: (issue: number, label: string) => number;
   /** The issue of each run of the worker that did not end, or null when its title names none. */
   readonly activeRuns: () => readonly (number | null)[];
   /** Names of the checks that fail on the newest commit of the branch. */
   readonly failingChecks: (branch: string) => readonly string[];
   readonly startWorker: (issue: number) => void;
+  readonly addLabel: (issue: number, label: string) => void;
   /** Gives the issue this label of the factory and takes away the other ones. */
   readonly setOutcome: (issue: Pick<Issue, 'number' | 'labels'>, label: string) => void;
   readonly removeLabel: (issue: number, label: string) => void;
@@ -80,6 +81,10 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       '.[] | {author: (.user.login // ""), body: (.body // ""), createdAt: .created_at} | tojson'
     ).map((line) => JSON.parse(line) as Issue['comments'][number]);
 
+  const addLabel = (issue: number, label: string): void => {
+    api([`repos/${repo}/issues/${issue}/labels`, '-f', `labels[]=${label}`]);
+  };
+
   const removeLabel = (issue: number, label: string): void => {
     try {
       api(['-X', 'DELETE', `repos/${repo}/issues/${issue}/labels/${encodeURIComponent(label)}`]);
@@ -124,7 +129,10 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const isLabel = `.event == "labeled" and .label.name == ${JSON.stringify(label)}`;
       const path = `repos/${repo}/issues/${issue}/events?per_page=100`;
       const times = lines(path, `.[] | select(${isLabel}) | .created_at`);
-      return times.length === 0 ? null : Math.max(...times.map((time) => Date.parse(time)));
+      // GitHub can show the event late. The label also counts as an update of the issue.
+      const known =
+        times.length > 0 ? times : lines(`repos/${repo}/issues/${issue}`, '.updated_at', []);
+      return Math.max(...known.map((time) => Date.parse(time)));
     },
     activeRuns: () => {
       // The newest 100 runs are enough, because a run has a time limit.
@@ -142,10 +150,11 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       api([path, '-f', `ref=${WORKER_BRANCH}`, '-f', `inputs[issue]=${issue}`]);
     },
     setOutcome: ({ number, labels }, label) => {
-      api([`repos/${repo}/issues/${number}/labels`, '-f', `labels[]=${label}`]);
+      addLabel(number, label);
       const old = Object.values(LABELS).filter((name) => name !== label && labels.includes(name));
       for (const name of old) removeLabel(number, name);
     },
+    addLabel,
     removeLabel,
     comment: (issue, body) => {
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
