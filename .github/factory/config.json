@@ -9,5 +9,6 @@
   "generatedPaths": ["package-lock.json"],
   "refusedPaths": [".npmrc", "agents/", "prompts/worker.md", "src/patterns.ts", "src/refusal.ts"],
   "holdLabels": ["question"],
+  "personAsAuthor": true,
   "limits": { "addedLines": 400, "turns": 400 }
 }
