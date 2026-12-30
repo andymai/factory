@@ -39,6 +39,13 @@ describe('refuseChange', () => {
     expect(reason).toContain('The change edits `site.json`, `scripts/deploy-all.sh`.');
   });
 
+  it('names ten paths of a long list', () => {
+    const paths = Array.from({ length: 12 }, (_, index) => `.github/${index}.yml`);
+    expect(refuseChange(change(...paths), config)).toContain(
+      '`.github/9.yml`, 2 more. The factory'
+    );
+  });
+
   it('accepts other files', () => {
     const paths = ['package.json', 'CLAUDE.md', 'docs/site.json', 'scripts/deploy/x.ts'];
     expect(refuseChange(change(...paths), config)).toBeNull();
