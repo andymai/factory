@@ -19,6 +19,19 @@ export const RULESET = {
   bypass_actors: [{ actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' }],
 };
 
+interface Actor {
+  readonly actor_id: number | null;
+  readonly actor_type: string;
+}
+
+/** GitHub gives no actors to a person who cannot change the ruleset. */
+export const isAdminOnly = (actors: readonly Actor[] | null): boolean =>
+  actors?.every(
+    ({ actor_id, actor_type }) =>
+      actor_type === 'OrganizationAdmin' ||
+      RULESET.bypass_actors.some((it) => it.actor_id === actor_id && it.actor_type === actor_type)
+  ) ?? false;
+
 /** What the project has on GitHub. The files are the ones on its default branch. */
 export interface Found {
   readonly secrets: readonly string[];
@@ -26,7 +39,7 @@ export interface Found {
   /** With the link of its open pull request. Null when the branch is not there. */
   readonly setupBranch: { readonly pull: string | null } | null;
   readonly hasRunnerBranch: boolean;
-  /** The types of the active rules for the runner branch, from all rulesets. */
+  /** The types of the active rules for the runner branch that only an admin can go around. */
   readonly runnerRules: readonly string[];
   /** The value of the variable, or null when it is not there. */
   readonly enabled: string | null;

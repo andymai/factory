@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -9,6 +10,7 @@ import {
   CONFIG_FILE,
   decide,
   FILES,
+  isAdminOnly,
   missingVariables,
   referenceOf,
   RULESET,
@@ -123,13 +125,18 @@ function openPull(repo: string, base: Branch, files: ReadonlyMap<string, string>
   const { sha } = create('commits', commit);
   create('refs', { ref: `refs/heads/${SETUP_BRANCH}`, sha });
   const pull = { title: PULL_TITLE, body: pullText(files), head: SETUP_BRANCH, base: base.name };
-  let answer: string;
-  try {
-    answer = post(`repos/${repo}/pulls`, pull);
-  } catch {
+  // Not with `run`, because its error does not have the answer of GitHub.
+  const { status, stdout } = spawnSync(
+    'gh',
+    ['api', '-X', 'POST', `repos/${repo}/pulls`, '--input', '-'],
+    { input: JSON.stringify(pull), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] }
+  );
+  if (status === 0) return say(JSON.parse(stdout).html_url);
+  if (/"status":\s*"4\d\d"/.test(stdout)) {
     throw new Error(`GitHub did not open the pull request. ${deleteBranch(repo)}`);
   }
-  say(JSON.parse(answer).html_url);
+  // GitHub can still open it, and it closes a pull request that loses its branch.
+  throw new Error('GitHub gave no answer about the pull request. Run this command again.');
 }
 
 /** The next run opens no pull request while the branch is there. Gives what a person does next. */
@@ -160,6 +167,25 @@ function act(repo: string, base: Branch, files: ReadonlyMap<string, string>, ste
   }
 }
 
+/** The types of the active rules for the branch of the worker that only an admin can go around. */
+function readRunnerRules(repo: string): string[] {
+  const path = `repos/${repo}/rules/branches/${encodeURIComponent(RUNNER_BRANCH)}`;
+  const rules = list(path, '.[] | [.type, .ruleset_id] | tojson').map((line): [string, number] =>
+    JSON.parse(line)
+  );
+  const isStrict = (id: number): boolean => {
+    try {
+      const [actors = 'null'] = list(`repos/${repo}/rulesets/${id}`, '.bypass_actors | tojson');
+      return isAdminOnly(JSON.parse(actors));
+    } catch {
+      // The command then adds its own ruleset, and that can only add protection.
+      return false;
+    }
+  };
+  const strict = new Set([...new Set(rules.map(([, id]) => id))].filter(isStrict));
+  return rules.filter(([, id]) => strict.has(id)).map(([type]) => type);
+}
+
 function setup(repo: string, { isDry, followsMain, replaceSecrets }: Options): void {
   const { viewer, repository } = readGitHub(repo);
   const { viewerCanAdminister, defaultBranchRef, runner, setup: branch, ...found } = repository;
@@ -174,10 +200,7 @@ function setup(repo: string, { isDry, followsMain, replaceSecrets }: Options): v
       files: FILES.filter((_, index) => found[`file${index}`] !== null),
       setupBranch: branch && { pull: branch.associatedPullRequests.nodes[0]?.url ?? null },
       hasRunnerBranch: runner !== null,
-      runnerRules: list(
-        `repos/${repo}/rules/branches/${encodeURIComponent(RUNNER_BRANCH)}`,
-        '.[].type'
-      ),
+      runnerRules: readRunnerRules(repo),
       enabled: enabled === undefined ? null : (JSON.parse(enabled) as string),
     },
     replaceSecrets

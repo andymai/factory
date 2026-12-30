@@ -17,13 +17,15 @@ echo "gh $*" >> "$folder/log"
 case "$*" in
   'secret set '*) cat > "$folder/in-$3"; exit "$GH_STATUS" ;;
   *'--input -') name="$(basename "$4")"; cat > "$folder/in-$name"
-    [ "$name" != "$REFUSED" ] || exit 1
+    [ "$name" != "$LOST" ] || exit 1
+    [ "$name" != "$REFUSED" ] || { echo '{"message":"No","status":"422"}'; exit 1; }
     echo "{\\"sha\\":\\"new-$name\\",\\"html_url\\":\\"https://pull\\"}" ;;
   'api -X DELETE '*) exit "\${DELETE_STATUS:-0}" ;;
   # GitHub finds a name in any case, and answers with the right one.
   'api apps/'[Mm]y-[Aa]pp) echo '{"id":7}' ;;
   'api users/'[Mm]y-[Aa]pp%5Bbot%5D) echo '{"id":8,"login":"my-app[bot]"}' ;;
   'api users/no-app'*) exit 1 ;;
+  "api --paginate repos/o/r/rulesets/$GONE?"*) exit 1 ;;
   *graphql*) jq "\${@: -1}" "$folder/graphql" ;;
   *) jq -r "\${@: -1}" "$folder/$(basename "\${3%\\?*}")" ;;
 esac
@@ -40,6 +42,8 @@ interface Project {
   readonly enabled?: string;
   /** The link of an open pull request with the files. */
   readonly pull?: string;
+  /** Who can go around the ruleset. Undefined when GitHub does not tell it. */
+  readonly bypass?: readonly object[] | undefined;
 }
 const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
@@ -48,6 +52,7 @@ const COMPLETE: Project = { files: true, rest: true };
 function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const folder = aFolder();
   const { files, rest, admin = true, enabled = 'true', pull } = project;
+  const { bypass } = { bypass: RULESET.bypass_actors, ...project };
   const file = files ? { oid: '1' } : null;
   const repository = {
     viewerCanAdminister: admin,
@@ -60,7 +65,11 @@ function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
     graphql: { data: { viewer: { login: 'ann' }, repository } },
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
     variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: enabled }] : [] },
-    'factory%2Frunner': rest ? RULESET.rules : RULESET.rules.slice(1),
+    'factory%2Frunner': (rest ? RULESET.rules : RULESET.rules.slice(1)).map(({ type }) => ({
+      type,
+      ruleset_id: 5,
+    })),
+    5: { bypass_actors: bypass },
   };
   for (const [name, answer] of Object.entries(answers)) {
     writeFileSync(join(folder, name), JSON.stringify(answer));
@@ -132,6 +141,13 @@ describe('setup', () => {
     expect(changes.at(-1)).toBe('gh api -X DELETE repos/o/r/git/refs/heads/factory/setup');
   });
 
+  it('keeps its branch when GitHub gives no answer about the pull request', () => {
+    const { status, output, changes } = setup(NEW, [], { ...VARIABLES, LOST: 'pulls' });
+    expect(status).toBe(1);
+    expect(output).toContain('Run this command again.');
+    expect(changes.join()).not.toContain('DELETE');
+  });
+
   it('keeps a branch that it did not make', () => {
     const { status, changes } = setup(NEW, [], { ...VARIABLES, REFUSED: 'refs' });
     expect(status).toBe(1);
@@ -163,6 +179,24 @@ describe('setup', () => {
     const { status, output, changes } = setup(COMPLETE, [], {});
     expect(output).toBe('The project is complete.\nNothing changed.\n');
     expect({ status, changes }).toEqual({ status: 0, changes: [] });
+  });
+
+  it.each([
+    ['a team', [...RULESET.bypass_actors, { actor_id: 1, actor_type: 'Team' }], true],
+    ['each person who can write', [{ actor_id: 4, actor_type: 'RepositoryRole' }], true],
+    ['a person that GitHub does not name', undefined, true],
+    ['only an owner', [{ actor_id: 1, actor_type: 'OrganizationAdmin' }], false],
+    ['nobody', [], false],
+  ])('looks at a ruleset that %s can go around', (_name, bypass, isAdded) => {
+    const { status, input } = setup({ ...COMPLETE, bypass });
+    expect(status).toBe(0);
+    expect(input('rulesets') !== '').toBe(isAdded);
+  });
+
+  it('adds its ruleset when it cannot read the one that is there', () => {
+    const { status, input } = setup(COMPLETE, [], { ...VARIABLES, GONE: '5' });
+    expect(status).toBe(0);
+    expect(JSON.parse(input('rulesets'))).toEqual(RULESET);
   });
 
   it('changes nothing when the variable is there without a value', () => {
