@@ -3,6 +3,7 @@ import { aConfig, anIssue } from '../test/fixtures.ts';
 import { readWorkflow } from '../test/workflows.ts';
 import {
   dispatch,
+  finishedIssue,
   planQueue,
   WORKER_MINUTES,
   type QueueServices,
@@ -122,6 +123,23 @@ function dispatchWith(
 const refuse = () => {
   throw new Error('GitHub refused.');
 };
+
+describe('finishedIssue', () => {
+  const event = { issue: '4', label: 'factory:pr-open', sender: 'builder[bot]' };
+
+  it('is the issue that got its result from the App', () => {
+    expect(finishedIssue(event, config)).toBe(4);
+  });
+
+  it.each([
+    ['a person sets the label by hand', { sender: 'ann' }],
+    ['the issue only waits', { label: 'factory:queued' }],
+    ['the run starts', { label: 'factory:running' }],
+    ['the schedule starts the queue', { issue: '', label: '' }],
+  ])('is nothing when %s', (_name, change) => {
+    expect(finishedIssue({ ...event, ...change }, config)).toBeNull();
+  });
+});
 
 /** GitHub shows the run of issue 4 and its label for some seconds after the result. */
 const ENDING: Partial<QueueServices['github']> = {

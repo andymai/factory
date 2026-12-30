@@ -54,6 +54,25 @@ export function planQueue(state: QueueState, config: ProjectConfig, now: number)
   return { release, start, notes };
 }
 
+/** The label that started the queue. Each value is empty when the schedule did it. */
+export interface LabelEvent {
+  readonly issue: string;
+  readonly label: string;
+  readonly sender: string;
+}
+
+/**
+ * The issue whose run ends now, or null. Only a label from the App shows it, because a person can
+ * set the same label while a run works.
+ */
+export function finishedIssue(
+  { issue, label, sender }: LabelEvent,
+  { app }: ProjectConfig
+): number | null {
+  const results: readonly string[] = [LABELS.prOpen, LABELS.blocked, LABELS.failed];
+  return sender === app.login && results.includes(label) ? Number(issue) : null;
+}
+
 export interface QueueServices {
   readonly github: Omit<
     GitHub,

@@ -67,4 +67,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Both events run on the default branch.
           BASE: ${{ github.ref_name }}
-          FINISHED: ${{ github.event.label.name != 'factory:queued' && github.event.issue.number || '' }}
+          ISSUE: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
