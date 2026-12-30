@@ -25,6 +25,14 @@ export interface Change {
 }
 
 const NAMED = 10;
+const MAX_NAME = 200;
+
+/**
+ * The agent chooses the name of a file, and the App posts it. A backtick or a
+ * new line would end the code marks, and the rest would look like words of the App.
+ */
+const asCode = (path: string): string =>
+  `\`${path.slice(0, MAX_NAME).replace(/[\p{C}\p{Zl}\p{Zp}`]/gu, '?')}\``;
 
 type Rules = Pick<ProjectConfig, 'refusedPaths' | 'refusedText'>;
 
@@ -33,7 +41,7 @@ export function refuseChange({ paths, text }: Change, rules: Rules): string | nu
   const patterns = [...ALWAYS_REFUSED, ...rules.refusedPaths];
   const refused = paths.filter((path) => patterns.some((pattern) => matches(path, pattern)));
   if (refused.length > 0) {
-    const named = refused.slice(0, NAMED).map((path) => `\`${path}\``);
+    const named = refused.slice(0, NAMED).map(asCode);
     const more = refused.length - named.length;
     const list = [...named, ...(more > 0 ? [`${more} more`] : [])].join(', ');
     return `The change edits ${list}. The factory does not publish changes to these files, so a person must make that part.`;
