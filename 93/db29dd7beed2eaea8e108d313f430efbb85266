@@ -1,0 +1,25 @@
+.github/workflows/worker.yml
+  s_d24a3fa45459cf::t_262e0c066a6922 45
+docs/safety.md
+  s_d24a3fa45459cf::t_262e0c066a6922 10,25
+.github/workflows/factory.yml
+  s_d24a3fa45459cf::t_262e0c066a6922 26
+README.md
+  s_d24a3fa45459cf::t_262e0c066a6922 92-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "93db29dd7beed2eaea8e108d313f430efbb85266",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
