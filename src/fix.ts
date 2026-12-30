@@ -33,7 +33,7 @@ export interface PullDetails {
   readonly head: string;
   readonly isFork: boolean;
   /** The text that a review has next to its comments on lines. */
-  readonly reviews: readonly Comment[];
+  readonly reviews: readonly (Comment & { readonly commit?: string })[];
   readonly reviewComments: readonly ReviewComment[];
   readonly failedChecks: readonly FailedCheck[];
 }
@@ -50,7 +50,7 @@ export function refuseFix(
   return holdReason(pull, config);
 }
 
-const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
+export const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
   isTrusted(author, config) || config.reviewers.includes(author);
 
 /**

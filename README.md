@@ -31,6 +31,7 @@ Labels say where an issue is. A person gives the first one. The factory gives th
 | `factory:pr-open` | The pull request is open.                                             |
 | `factory:blocked` | The agent asks a question in a comment. Answer it, and start again.   |
 | `factory:failed`  | There is no pull request. A comment gives the reason and the run log. |
+| `factory:handoff` | A person has the pull request now, and only a person takes this away. |
 
 The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run or of the queue.
 
@@ -91,6 +92,7 @@ The agent runs code that it wrote, and it reads text from a public site. The fac
 | ------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Work    | The agent, and the scripts of the project     | Read code, issues and logs. The token of the Claude account is for the agent, and its commands do not get it. |
 | Queue   | Only the code of the factory                  | Start workflows, and write issues. They cannot change the code.                                               |
+| Gate    | Only the code of the factory                  | Start workflows, and write issues and pull requests. They cannot change the code.                             |
 | Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                 |
 
 From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request of a maintainer or the App, it also gets the title and the text, the reviews of the accounts that the config names, and the logs of the required checks that failed, when only maintainers or the App started their runs. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.
@@ -120,8 +122,8 @@ By design, Factory does not:
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
 | Queue: a label on an issue starts the worker                  | Ready in this repo. The template does not have it                                                                                                                                                                |
-| Fix rounds: the agent corrects what a review or a check finds | A person starts the worker with the number of the pull request, on a public repo. It [pushes](src/publish.ts) to the same branch and answers each finding in one comment. Next: the gate starts it               |
-| Gate: it decides what each pull request needs next            | The [rules](src/gate.ts) are ready, and nothing calls them yet. After the fix rounds: [issue 12](https://github.com/andymai/factory/issues/12)                                                                   |
+| Fix rounds: the agent corrects what a review or a check finds | The gate or a person starts the worker with the number of the pull request, on a public repo. It [pushes](src/publish.ts) to the same branch and answers each finding in one comment                             |
+| Gate: it decides what each pull request needs next            | It [does the next step](docs/project-files.md#gate) after a review, after the CI and one time an hour. The template does not have it. It does not merge yet                                                      |
 | Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |
 
 ## Contributing

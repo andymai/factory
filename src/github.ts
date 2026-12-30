@@ -30,6 +30,15 @@ export interface WorkerRun {
   readonly isFailed: boolean;
 }
 
+/** One run of a check on a commit. A later run has a higher id. */
+export interface CheckRun extends FailedCheck {
+  readonly suite: number;
+  /** Null until the run ends. */
+  readonly conclusion: string | null;
+  /** False for a check of another service than GitHub Actions. */
+  readonly isJob: boolean;
+}
+
 export interface OpenPull extends IssueState, Pick<PullDetails, 'branch' | 'isFork'> {
   readonly openedAt: number;
 }
@@ -71,6 +80,14 @@ export interface GitHub {
     personAsAuthor: boolean
   ) => number | { readonly tokenFault: string };
   readonly editPull: (pull: number, edit: PullEdit) => void;
+}
+
+/** Also has the requests that only the gate makes. */
+export interface GateGitHub extends GitHub {
+  /** All runs of all checks on the commit. */
+  readonly checkRuns: (commit: string) => readonly CheckRun[];
+  /** Runs all failed jobs again in the workflow runs that have these checks. */
+  readonly rerun: (checks: readonly number[]) => void;
 }
 
 interface RestIssue {
@@ -115,6 +132,8 @@ export interface GitHubOptions {
    * the App does, unless the project needs a person as the author.
    */
   readonly personalToken: string | null;
+  /** Starts workflows, because the App has no right to do it. Without it, `GH_TOKEN` does it. */
+  readonly actionsToken?: string | undefined;
   readonly note: (line: string) => void;
 }
 
@@ -145,7 +164,8 @@ const stateOf = (issue: RestIssue): IssueState => ({
  * Uses the GitHub CLI, which reads the App's token from `GH_TOKEN`. The API can
  * leave out the user of a deleted account, and an empty name is never trusted.
  */
-export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub {
+export function openGitHub(options: GitHubOptions): GateGitHub {
+  const { repo, personalToken, actionsToken, note } = options;
   /** Each kind of comment has an author and a body. `fields` names the rest for jq. */
   const readAll = <T extends Comment>(path: string, fields: string): readonly T[] =>
     lines(
@@ -218,7 +238,8 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const path = `pulls/${number}`;
       const pull = JSON.parse(api([`repos/${repo}/${path}`])) as RestPull;
       const { head } = pull;
-      const reviews = readAll<Review>(`${path}/reviews`, 'createdAt: .submitted_at, state');
+      const ofReview = 'createdAt: .submitted_at, state, commit: .commit_id';
+      const reviews = readAll<Review>(`${path}/reviews`, ofReview);
       return {
         branch: head.ref,
         head: head.sha,
@@ -308,9 +329,20 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       }
     },
     failingChecks: (branch) => failedChecks(branch).map(({ name }) => name),
+    checkRuns: (commit) =>
+      lines(
+        `repos/${repo}/commits/${commit}/check-runs?filter=all&per_page=100`,
+        '.check_runs[] | {id, name, suite: .check_suite.id, conclusion, isJob: (.app.slug == "github-actions")} | tojson'
+      ).map((line) => JSON.parse(line) as CheckRun),
+    rerun: (checks) => {
+      const jobs = checks.map((check) => `repos/${repo}/actions/jobs/${check}`);
+      for (const id of new Set(jobs.flatMap((job) => lines(job, '.run_id', [])))) {
+        api(['-X', 'POST', `repos/${repo}/actions/runs/${id}/rerun-failed-jobs`], actionsToken);
+      }
+    },
     startWorker: (issue) => {
       const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/dispatches`;
-      api([path, '-f', `ref=${WORKER_BRANCH}`, '-f', `inputs[issue]=${issue}`]);
+      api([path, '-f', `ref=${WORKER_BRANCH}`, '-f', `inputs[issue]=${issue}`], actionsToken);
     },
     setOutcome: ({ number, labels }, label) => {
       addLabel(number, label);

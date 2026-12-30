@@ -113,6 +113,7 @@ describe('planQueue', () => {
   it.each<[string, Partial<OpenPull>]>([
     ['a person has now', { assignees: ['ann'] }],
     ['has a hold label', { labels: ['needs-design'] }],
+    ['the gate gave to a person', { labels: ['factory:handoff'] }],
     ['a stranger opened from a fork', { isFork: true }],
     ['is not by a trusted author', { author: 'stranger' }],
     ['is not of the factory', { branch: 'mine' }],

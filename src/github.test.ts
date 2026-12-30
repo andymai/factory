@@ -2,7 +2,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { aFolder } from '../test/repo.ts';
-import { openGitHub, type GitHub } from './github.ts';
+import { openGitHub, type GateGitHub } from './github.ts';
 
 const ISSUE = {
   number: 5,
@@ -18,8 +18,9 @@ const COMMENTS = [
   { user: { login: 'ann' }, body: 'Yes.\nNow.', created_at: '2026-01-02' },
   { user: null, body: null, created_at: '2026-01-03' },
 ];
+const GOOD = { body: 'Good.', state: 'APPROVED' };
 const REVIEWS = [
-  { user: { login: 'ann' }, body: 'Good.', submitted_at: '2026-01-02', state: 'APPROVED' },
+  { ...GOOD, user: { login: 'ann' }, submitted_at: '2026-01-02', commit_id: 'abc' },
   { user: { login: 'ann' }, body: '', submitted_at: '2026-01-03' },
   { user: { login: 'ann' }, body: 'Bad.', submitted_at: '2026-01-04', state: 'DISMISSED' },
 ];
@@ -83,6 +84,11 @@ const ANSWERS = {
       { id: 24, name: 'Lint', conclusion: null },
     ],
   },
+  'commits/def/check-runs?filter=all&': {
+    check_runs: [
+      { id: 41, name: 'Test', check_suite: { id: 4 }, conclusion: null, app: { slug: 'other' } },
+    ],
+  },
   'commits/abc/check-runs?': {
     check_runs: [
       { id: 31, name: 'Test', conclusion: 'failure' },
@@ -102,7 +108,7 @@ function withGh(
   headRepo: { id: number } | null = { id: 1 },
   refused = 'none'
 ): {
-  github: GitHub;
+  github: GateGitHub;
   notes: string[];
   calls: () => string[];
 } {
@@ -176,7 +182,7 @@ describe('readPull', () => {
       branch: 'factory/issue-5-1-1',
       head: 'abc',
       isFork: false,
-      reviews: [{ author: 'ann', body: 'Good.', createdAt: '2026-01-02', state: 'APPROVED' }],
+      reviews: [{ ...GOOD, author: 'ann', createdAt: '2026-01-02', commit: 'abc' }],
       reviewComments: [
         { ...place, id: 1, replyTo: null, line: 3, author: 'ann', body: 'Yes.\nNow.' },
         {
@@ -246,7 +252,7 @@ const run = (id: number, day: number) => ({
   createdAt: Date.UTC(2026, 0, day),
 });
 
-describe('the requests of the queue', () => {
+describe('the requests of the queue and the gate', () => {
   it('read the issues with a label, without the words of their authors', () => {
     const state = { isOpen: true, labels: ['bug'], assignees: ['ben'] };
     expect(withGh().github.listIssues('factory:queued')).toEqual([
@@ -314,6 +320,23 @@ describe('the requests of the queue', () => {
     github.startWorker(5);
     expect(calls()).toEqual([
       'app api repos/o/r/actions/workflows/factory.yml/dispatches -f ref=factory/runner -f inputs[issue]=5',
+    ]);
+  });
+
+  it('read all runs of the checks on a commit', () => {
+    const check = { id: 41, name: 'Test', suite: 4, conclusion: null, isJob: false };
+    expect(withGh().github.checkRuns('def')).toEqual([check]);
+  });
+
+  it('start workflows with their own token, and run the failed jobs again one time', () => {
+    const { calls } = withGh();
+    const tokens = { personalToken: null, actionsToken: 'own' };
+    const github = openGitHub({ ...tokens, repo: 'o/r', note: () => {} });
+    github.rerun([31, 31]);
+    github.startWorker(7);
+    expect(calls().filter((call) => call.startsWith('own'))).toEqual([
+      'own api -X POST repos/o/r/actions/runs/8/rerun-failed-jobs',
+      expect.stringContaining('own api repos/o/r/actions/workflows/factory.yml/dispatches'),
     ]);
   });
 });

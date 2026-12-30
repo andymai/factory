@@ -5,7 +5,7 @@
   "node": "26",
   "setup": ["npm ci"],
   "commands": ["npm run", "npm test"],
-  "requiredChecks": ["Types, lint, format, tests", "Workflow files"],
+  "requiredChecks": ["Types, lint, format, tests", "Workflow files", "Greptile Review"],
   "generatedPaths": ["package-lock.json"],
   "refusedPaths": [".npmrc", "agents/", "prompts/worker.md", "src/patterns.ts", "src/refusal.ts"],
   "holdLabels": ["question"],

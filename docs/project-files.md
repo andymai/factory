@@ -44,10 +44,15 @@ Set `personAsAuthor` to `true` when a check of your project skips the pull reque
 
 In a path, `*` stands for a part of one name, and `**/` for any folders. A folder covers all files in it.
 
-The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls it yet, so its two limits change nothing today. A project at an older commit of the factory does not know them, and stops at them.
+## Gate
 
-- `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault.
-- `reviewScore` is the lowest score of a review that needs no fix round. When you leave it out, the gate does not look at the review.
+The [gate](../src/gate.ts) decides what a pull request needs next, and [does it](../src/decide.ts). It works only on a public repo. A project at an older commit of the factory does not know its two limits, and stops at them.
+
+- `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault. Only the rounds that the gate started count.
+- `reviewScore` is the lowest score of a review that needs no fix round. The gate reads the number after `Score:` in the last review of the newest commit that has one, from a maintainer, the App or one of the `reviewers`. When you leave it out, the gate does not look at the review.
+- A review service can also have a check that fails when it has findings, such as `Greptile Review`. Then put this check into `requiredChecks`. The gate cannot run it again, so its first fault starts a fix round.
+- It runs a job of GitHub Actions again after the first fault. GitHub sends no event for the end of this second run, so the next step can take an hour. The agent then gets the name of the check without its log.
+- It leaves a pull request alone that has the label `factory:handoff`, a hold label or an assignee. To give one back, remove the label. The rounds before it still count.
 
 ## Queue
 
@@ -78,7 +83,7 @@ jobs:
 - The labels `priority:critical`, `priority:high`, `priority:medium` and `priority:low` give the order. An issue without one of them counts as medium. With the same priority, the oldest issue starts first.
 - `limits.runsPerDay` is the number of runs in one UTC day, 100 at most. After it, the queue starts no run until the next day. A run that a person started and a fix round count too. A second attempt of a run does not. When you leave it out, there is no limit. A project at an older commit of the factory stops at this key.
 - An open pull request of the factory comes before new work. When one is open for more than 1 hour, one worker stays free for its fix round. With one worker, no new issue starts then. After 2 hours, no new issue starts at all. The log names the pull request.
-- A pull request does not count when it has an assignee or a hold label. So assign it to yourself when you take it over. On a private repo, the queue cannot read the pull requests, so none of them counts.
+- A pull request does not count when it has an assignee, a hold label or the label `factory:handoff`. So assign it to yourself when you take it over. On a private repo, the queue cannot read the pull requests, so none of them counts.
 - `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
 - An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.
