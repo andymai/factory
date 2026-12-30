@@ -39,6 +39,7 @@ interface CallInput {
 export interface Workflow {
   readonly env?: Readonly<Record<string, string>>;
   readonly on?: {
+    readonly issues?: { readonly types: readonly string[] };
     readonly workflow_dispatch?: { readonly inputs: Readonly<Record<string, CallInput>> };
     readonly workflow_call?: Readonly<
       Record<'inputs' | 'secrets', Readonly<Record<string, CallInput>>>

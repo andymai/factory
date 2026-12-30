@@ -1,17 +1,18 @@
 name: Queue
 
-# Starts the worker on the oldest issue with the label factory:queued. No agent
-# and no code of the project runs here, because the token can start workflows.
+# Starts the worker on the most important issue with the label factory:queued. No
+# agent and no code of the project runs here, because the token can start workflows.
 #
 # At the end of each run, the App gives the issue its result as a label, and this
 # starts the next run. GitHub can start a schedule hours late, and it sends no
-# event for the end of a run that GITHUB_TOKEN started.
+# event for the end of a run that GITHUB_TOKEN started. An old pull request stops
+# new work, and its merge closes the issue. So this event starts the queue again.
 
 on:
   schedule:
     - cron: '*/15 * * * *'
   issues:
-    types: [labeled]
+    types: [labeled, closed]
   workflow_call:
 
 permissions:
@@ -23,6 +24,7 @@ jobs:
     if: >-
       vars.FACTORY_ENABLED == 'true' &&
       (github.event_name == 'schedule' ||
+      (github.event.action == 'closed' && contains(github.event.issue.labels.*.name, 'factory:pr-open')) ||
       github.event.label.name == 'factory:queued' ||
       github.event.label.name == 'factory:pr-open' ||
       github.event.label.name == 'factory:blocked' ||
