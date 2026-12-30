@@ -16,8 +16,8 @@ export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
   /** All issues with the label, also the closed ones. */
   readonly listIssues: (label: string) => readonly IssueState[];
-  /** When the issue got the label the last time, in milliseconds, or 0 when GitHub does not say. */
-  readonly labeledAt: (issue: number, label: string) => number;
+  /** When the issue got the label the last time, in milliseconds, or null when GitHub does not say. */
+  readonly labeledAt: (issue: number, label: string) => number | null;
   /** The issue of each run of the worker that did not end, or null when its title names none. */
   readonly activeRuns: () => readonly (number | null)[];
   /** Names of the checks that fail on the newest commit of the branch. */
@@ -124,7 +124,7 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const isLabel = `.event == "labeled" and .label.name == ${JSON.stringify(label)}`;
       const path = `repos/${repo}/issues/${issue}/events?per_page=100`;
       const times = lines(path, `.[] | select(${isLabel}) | .created_at`);
-      return Math.max(0, ...times.map((time) => Date.parse(time)));
+      return times.length === 0 ? null : Math.max(...times.map((time) => Date.parse(time)));
     },
     activeRuns: () => {
       // The newest 100 runs are enough, because a run has a time limit.

@@ -143,7 +143,7 @@ describe('the requests of the queue', () => {
   it('read when an issue got its label the last time', () => {
     const { github } = withGh();
     expect(github.labeledAt(5, 'factory:running')).toBe(Date.parse('2026-01-02'));
-    expect(github.labeledAt(5, 'factory:queued')).toBe(0);
+    expect(github.labeledAt(5, 'factory:queued')).toBeNull();
   });
 
   it('read the issues of the runs that did not end', () => {

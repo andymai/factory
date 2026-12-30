@@ -7,8 +7,8 @@ export const WORKER_MINUTES = 130;
 
 export interface QueueState {
   readonly queued: readonly IssueState[];
-  /** The issues with the running label, and the time in milliseconds when each one got it. */
-  readonly running: readonly { readonly number: number; readonly since: number }[];
+  /** The issues with the running label, and the time in milliseconds when each one got it, if known. */
+  readonly running: readonly { readonly number: number; readonly since: number | null }[];
   /** The issue of each run that did not end, or null when its title names none. */
   readonly activeRuns: readonly (number | null)[];
   /** Names of the checks that fail on the default branch. */
@@ -26,25 +26,33 @@ export interface Plan {
 /** What the dispatcher does now. An issue with a lower number is older. */
 export function planQueue(state: QueueState, config: ProjectConfig, now: number): Plan {
   const { queued, running, activeRuns, failingChecks } = state;
-  const isOver = (since: number): boolean => now - since > WORKER_MINUTES * 60_000;
+  const isOver = (since: number | null): boolean =>
+    since !== null && now - since > WORKER_MINUTES * 60_000;
   const withoutRun = running.filter(({ number }) => !activeRuns.includes(number));
   const release = withoutRun.filter(({ since }) => isOver(since)).map(({ number }) => number);
+  const notes = withoutRun
+    .filter(({ since }) => since === null)
+    .map(
+      ({ number }) =>
+        `#${number} keeps its place, because GitHub does not say when it got the ${LABELS.running} label.`
+    );
 
   const failing = config.requiredChecks.filter((name) => failingChecks.includes(name));
   if (failing.length > 0) {
     const names = failing.map((name) => `"${name}"`).join(', ');
-    const notes = [`No run starts, because ${names} fails on the default branch.`];
+    notes.push(`No run starts, because ${names} fails on the default branch.`);
     return { release, start: [], notes };
   }
 
   // GitHub can show a new run late. Until then, only the label says that the run has a place.
   const taken = activeRuns.length + withoutRun.length - release.length;
   const free = Math.max(0, config.limits.workers - taken);
+  const hasPlace = ({ number, labels }: IssueState): boolean =>
+    activeRuns.includes(number) || (labels.includes(LABELS.running) && !release.includes(number));
   const start: IssueState[] = [];
-  const notes: string[] = [];
   for (const issue of queued.toSorted((a, b) => a.number - b.number)) {
     if (start.length === free) break;
-    if (issue.labels.includes(LABELS.running) || activeRuns.includes(issue.number)) continue;
+    if (hasPlace(issue)) continue;
     const reason = refuseWork(issue, config);
     if (reason === null) start.push(issue);
     else notes.push(`#${issue.number} stays in the queue, because it ${reason}.`);
@@ -79,9 +87,14 @@ export function dispatch(
     note(`The run of #${number} ended without a result.`);
   }
   for (const issue of start) {
-    // The label comes last, so an issue whose run does not start stays in the queue.
-    github.startWorker(issue.number);
+    // The label comes first. An issue that stays in the queue could start again after each run.
     github.setOutcome(issue, LABELS.running);
+    try {
+      github.startWorker(issue.number);
+    } catch (error) {
+      github.setOutcome({ number: issue.number, labels: [LABELS.running] }, LABELS.queued);
+      throw error;
+    }
     note(`The worker starts on #${issue.number}.`);
   }
 }

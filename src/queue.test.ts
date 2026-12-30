@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { aConfig, anIssue } from '../test/fixtures.ts';
 import { readWorkflow } from '../test/workflows.ts';
-import { dispatch, planQueue, WORKER_MINUTES, type QueueState } from './queue.ts';
+import {
+  dispatch,
+  planQueue,
+  WORKER_MINUTES,
+  type QueueServices,
+  type QueueState,
+} from './queue.ts';
 
 const NOW = Date.parse('2026-01-02T12:00:00Z');
 const limits = aConfig().limits;
@@ -65,6 +71,25 @@ describe('planQueue', () => {
     expect(plan({ running, failingChecks: ['Test'] }).release).toEqual([3]);
   });
 
+  it('gives an issue its turn again when a person queues it after a run without a result', () => {
+    const again = anIssue({ number: 3, labels: ['factory:queued', 'factory:running'] });
+    const running = [labeled(3, WORKER_MINUTES + 1)];
+    expect(plan({ queued: [again, ...queued(5)], running })).toMatchObject({
+      release: [3],
+      start: [3],
+    });
+  });
+
+  it('keeps the place of an issue when GitHub does not say when it got the label', () => {
+    expect(plan({ queued: queued(5), running: [{ number: 3, since: null }] })).toEqual({
+      release: [],
+      start: [],
+      notes: [
+        '#3 keeps its place, because GitHub does not say when it got the factory:running label.',
+      ],
+    });
+  });
+
   it('keeps the label before the time limit, and while the run is active', () => {
     expect(plan({ running: [labeled(3, WORKER_MINUTES - 1)] }).release).toEqual([]);
     expect(plan({ running: [labeled(3, 999)], activeRuns: [3] }).release).toEqual([]);
@@ -77,10 +102,11 @@ describe('planQueue', () => {
   });
 });
 
-describe('dispatch', () => {
-  it('releases the issue that lost its run, and starts the worker on the next one', () => {
-    const lost = anIssue({ number: 3, labels: ['factory:running'] });
-    const calls: string[] = [];
+/** Dispatches with one issue that lost its run, and logs each call that changes something. */
+function dispatchWith(github: Partial<QueueServices['github']> = {}) {
+  const lost = anIssue({ number: 3, labels: ['factory:running'] });
+  const calls: string[] = [];
+  const run = () =>
     dispatch('main', config, {
       github: {
         listIssues: (label) => (label === 'factory:queued' ? queued(5) : [lost]),
@@ -88,12 +114,40 @@ describe('dispatch', () => {
         activeRuns: () => [],
         failingChecks: () => [],
         startWorker: (issue) => void calls.push(`start #${issue}`),
-        setOutcome: ({ number }, label) => void calls.push(`#${number} gets ${label}`),
+        setOutcome: ({ number, labels }, label) =>
+          void calls.push(`#${number} gets ${label} for ${labels.join()}`),
         removeLabel: (issue, label) => void calls.push(`#${issue} loses ${label}`),
+        ...github,
       },
       note: () => {},
       now: NOW,
     });
-    expect(calls).toEqual(['#3 loses factory:running', 'start #5', '#5 gets factory:running']);
+  return { run, calls };
+}
+const refuse = () => {
+  throw new Error('GitHub refused.');
+};
+
+describe('dispatch', () => {
+  it('releases the issue that lost its run, and starts the worker on the next one', () => {
+    const { run, calls } = dispatchWith();
+    run();
+    expect(calls).toEqual([
+      '#3 loses factory:running',
+      '#5 gets factory:running for factory:queued',
+      'start #5',
+    ]);
+  });
+
+  it('puts an issue back in the queue when its run does not start', () => {
+    const { run, calls } = dispatchWith({ startWorker: refuse });
+    expect(run).toThrow('GitHub refused.');
+    expect(calls.at(-1)).toBe('#5 gets factory:queued for factory:running');
+  });
+
+  it('starts no run for an issue that does not get the label', () => {
+    const { run, calls } = dispatchWith({ setOutcome: refuse });
+    expect(run).toThrow('GitHub refused.');
+    expect(calls).not.toContain('start #5');
   });
 });
