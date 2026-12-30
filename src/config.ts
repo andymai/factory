@@ -8,6 +8,8 @@ export const PROJECT_DIR = '.github/factory';
 /** No pull request of the factory adds this many lines or more, whatever the project's config says. */
 export const MAX_ADDED_LINES = 400;
 
+const DEFAULT_TURNS = 400;
+
 export interface AppIdentity {
   readonly id: number;
   /** The App's bot account, as the REST API writes it: `<slug>[bot]`. */
@@ -44,8 +46,9 @@ const UNSAFE_TOOLS: ReadonlySet<string> = new Set(
   [
     'bash sh zsh dash ksh fish busybox',
     'env eval exec command sudo xargs find awk timeout nohup nice time',
-    'node nodejs deno bun python perl ruby php npx',
-    'curl wget ssh scp rsync gh git',
+    'pwsh powershell tclsh docker podman',
+    'node nodejs deno bun python perl ruby php lua rscript java npx',
+    'curl wget ssh scp rsync nc ncat socat telnet gh git',
   ].flatMap((tools) => tools.split(' '))
 );
 
@@ -102,10 +105,12 @@ function strings(
   );
 }
 
-const count = (value: unknown, name: string): number =>
-  Number.isInteger(value) && Number(value) > 0
+function count(value: unknown, name: string, fallback?: number): number {
+  if (value === undefined && fallback !== undefined) return fallback;
+  return Number.isInteger(value) && Number(value) > 0
     ? Number(value)
     : fail(`"${name}" must be a positive whole number.`);
+}
 
 function parseApp(value: unknown): AppIdentity {
   const app = object(value, '"app"', ['id', 'login', 'userId']);
@@ -115,11 +120,19 @@ function parseApp(value: unknown): AppIdentity {
   return { id: count(app.id, 'app.id'), login: app.login, userId: count(app.userId, 'app.userId') };
 }
 
+/** Only a string, because JSON reads the number 20.10 as 20.1. */
+function parseNode(value: unknown): string | null {
+  if (value === undefined) return null;
+  return typeof value === 'string' && /^\d+(\.\d+){0,2}$/.test(value)
+    ? value
+    : fail('"node" must be a version in quotes, such as "24".');
+}
+
 function parseLimits(value: unknown): ProjectConfig['limits'] {
-  const limits = object(value ?? {}, '"limits"', ['addedLines', 'turns']);
-  const addedLines = count(limits.addedLines ?? MAX_ADDED_LINES, 'limits.addedLines');
+  const limits = object(value, '"limits"', ['addedLines', 'turns']);
+  const addedLines = count(limits.addedLines, 'limits.addedLines', MAX_ADDED_LINES);
   if (addedLines > MAX_ADDED_LINES) fail(`"limits.addedLines" can be ${MAX_ADDED_LINES} at most.`);
-  return { addedLines, turns: count(limits.turns ?? 400, 'limits.turns') };
+  return { addedLines, turns: count(limits.turns, 'limits.turns', DEFAULT_TURNS) };
 }
 
 export function parseConfig(text: string): ProjectConfig {
@@ -132,16 +145,13 @@ export function parseConfig(text: string): ProjectConfig {
   const config = object(value, 'the file', CONFIG_KEYS);
   const maintainers = strings(config.maintainers, 'maintainers', (name) => /^[\w-]+$/.test(name));
   if (maintainers.length === 0) fail('"maintainers" must name at least one person.');
-  if (config.node !== undefined && !/^\d+(\.\d+){0,2}$/.test(String(config.node))) {
-    fail('"node" must be a version, such as "24".');
-  }
   const commands = strings(config.commands, 'commands', (command) => SAFE_COMMAND.test(command));
   const unsafe = commands.find(isUnsafe);
   if (unsafe !== undefined) fail(`"commands" must not allow "${unsafe}".`);
   return {
     maintainers,
     app: parseApp(config.app),
-    node: config.node === undefined ? null : String(config.node),
+    node: parseNode(config.node),
     setup: strings(config.setup, 'setup'),
     commands,
     requiredChecks: strings(config.requiredChecks, 'requiredChecks'),
@@ -149,7 +159,7 @@ export function parseConfig(text: string): ProjectConfig {
     refusedPaths: strings(config.refusedPaths, 'refusedPaths', isPattern),
     refusedText: strings(config.refusedText, 'refusedText'),
     holdLabels: strings(config.holdLabels, 'holdLabels'),
-    limits: parseLimits(config.limits),
+    limits: parseLimits(config.limits === undefined ? {} : config.limits),
   };
 }
 

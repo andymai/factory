@@ -45,7 +45,10 @@ describe('parseConfig', () => {
     ['a list that is a string', { setup: 'make' }, '"setup" must be a list'],
     ['a limit above the maximum', { limits: { addedLines: 401 } }, 'can be 400 at most'],
     ['a limit of zero', { limits: { turns: 0 } }, '"limits.turns" must be a positive'],
+    ['a limit that is null', { limits: { turns: null } }, '"limits.turns" must be a positive'],
+    ['limits that are null', { limits: null }, '"limits" must be an object'],
     ['a version with a command', { node: '24; curl x' }, '"node" must be a version'],
+    ['a version without quotes', { node: 20.1 }, '"node" must be a version in quotes'],
   ])('refuses %s', (_name, extra, message) => {
     expect(() => parse(extra)).toThrow(message);
   });
@@ -62,6 +65,9 @@ describe('parseConfig', () => {
     'node',
     'python3.12 x.py',
     'curl',
+    'pwsh x.ps1',
+    'java Check.java',
+    'socat',
     'gh api',
     'git push',
     'npx tool',
