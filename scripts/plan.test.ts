@@ -18,8 +18,9 @@ describe('decide', () => {
   it('sets only the secrets before the files are merged, and names the files', () => {
     const { steps, notes } = decide({ ...NEW, files: FILES.slice(0, 1) });
     expect(steps).toEqual(secretSteps);
-    expect(notes).toEqual([expect.stringContaining(FILES.slice(1).join(', '))]);
-    expect(notes[0]).not.toContain(FILES[0]);
+    const link = 'https://github.com/settings/personal-access-tokens';
+    const missing = `does not have ${FILES.slice(1).join(', ')}.`;
+    expect(notes).toEqual([link, missing].map((text) => expect.stringContaining(text)));
   });
 
   it('turns the factory on last, after the files are merged', () => {
@@ -30,6 +31,8 @@ describe('decide', () => {
 
   it('finds nothing to do in a complete project', () => {
     expect(decide(COMPLETE)).toEqual({ steps: [], notes: [] });
+    // GitHub compares text in a condition without its case.
+    expect(decide({ ...COMPLETE, enabled: 'True' })).toEqual({ steps: [], notes: [] });
   });
 
   it.each([

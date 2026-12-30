@@ -36,7 +36,7 @@ The worker does not start on some issues, for example on a closed one or on one 
 
 ## Quick Start
 
-You need a project with CI on its pull requests, a Claude subscription, and admin rights on the repo. If your default branch has another name than `main`, use that name in these steps.
+You need a project with CI on its pull requests, a Claude subscription, and admin rights on the repo. If your default branch has another name than `main`, use that name in this section.
 
 1. Copy [`template/.github`](template/.github) into your project, and change the values. [Project files](docs/project-files.md) explains each one. Merge the files into `main`.
 2. [Register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) that can write contents, issues and pull requests. Install it on this one repo.

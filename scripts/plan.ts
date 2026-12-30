@@ -23,6 +23,7 @@ export interface Found {
   readonly secrets: readonly string[];
   readonly files: readonly string[];
   readonly hasRunnerBranch: boolean;
+  /** Only the active ones, because another one does not protect the branch. */
   readonly rulesets: readonly string[];
   /** The value of the variable, or null when it is not there. */
   readonly enabled: string | null;
@@ -41,18 +42,28 @@ export interface Plan {
 export function decide(found: Found): Plan {
   const names = SECRETS.filter((name) => !found.secrets.includes(name));
   const steps: Step[] = names.map((name) => ({ kind: 'secret', name }));
+  const notes: string[] = [];
+  if (names.includes('FACTORY_PR_TOKEN')) {
+    notes.push(
+      'By hand: add this project to the repositories of the token in FACTORY_PR_TOKEN, at https://github.com/settings/personal-access-tokens'
+    );
+  }
   const files = FILES.filter((path) => !found.files.includes(path));
   if (files.length > 0) {
-    const note = `The default branch does not have ${files.join(', ')}. Copy each one from template/, change its values, and merge it. Then run this command again.`;
-    return { steps, notes: [note] };
+    notes.push(
+      `By hand: the default branch does not have ${files.join(', ')}. Copy each one from template/, change its values, and merge it. Then run this command again.`
+    );
+    return { steps, notes };
   }
   if (!found.hasRunnerBranch) steps.push({ kind: 'branch' });
   if (!found.rulesets.includes(RULESET.name)) steps.push({ kind: 'ruleset' });
   // The last step, because the worker can start after it.
   if (found.enabled === null) steps.push({ kind: 'variable' });
   // A person stops the factory with another value, so it stays.
-  const isStopped = found.enabled !== null && found.enabled !== 'true';
-  return { steps, notes: isStopped ? [`${SWITCH} is not true, so the factory is off.`] : [] };
+  else if (found.enabled.toLowerCase() !== 'true') {
+    notes.push(`${SWITCH} is not true, so the factory is off.`);
+  }
+  return { steps, notes };
 }
 
 const TITLES = {

@@ -74,7 +74,7 @@ function setup(repo: string, isDry: boolean): void {
     secrets: list(`repos/${repo}/actions/secrets`, '.secrets[].name'),
     files: FILES.filter((_, index) => files[`file${index}`] !== null),
     hasRunnerBranch: runner !== null,
-    rulesets: list(`repos/${repo}/rulesets`, '.[].name'),
+    rulesets: list(`repos/${repo}/rulesets`, '.[] | select(.enforcement == "active") | .name'),
     enabled: list(`repos/${repo}/actions/variables`, valueOfSwitch)[0] ?? null,
   });
 
@@ -83,15 +83,12 @@ function setup(repo: string, isDry: boolean): void {
     const help = 'Each one needs a reference of 1Password, such as op://vault/item/field.';
     throw new Error(`Set these environment variables: ${missing.join(', ')}. ${help}`);
   }
+  // Before the steps, because the next run does not give the same notes when a step fails.
+  for (const note of notes) say(note);
   for (const step of steps) {
     if (!isDry) act(repo, defaultBranchRef.target.oid, step);
     say(`${isDry ? 'To do' : 'Done'}: ${titleOf(step)}.`);
-    if (step.kind === 'secret' && step.name === 'FACTORY_PR_TOKEN') {
-      const page = 'https://github.com/settings/personal-access-tokens';
-      say(`By hand: add ${repo} to the repositories of this token at ${page}`);
-    }
   }
-  for (const note of notes) say(note);
   if (steps.length === 0 && notes.length === 0) say('The project is complete.');
   if (steps.length === 0 || isDry) say('Nothing changed.');
 }

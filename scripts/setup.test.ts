@@ -8,7 +8,6 @@ import { FILES, RULESET, SECRETS } from './plan.ts';
 
 const REFERENCES = Object.fromEntries(SECRETS.map((name) => [`${name}_REF`, `op://v/${name}`]));
 
-/** The stand-ins log their arguments. `gh` keeps the input of each request in its own file. */
 const GH = `#!/bin/bash
 folder="\${0%/*}"
 echo "gh $*" >> "$folder/log"
@@ -47,7 +46,7 @@ function setup(project: Project, args: string[] = [], env: object = REFERENCES) 
     graphql: { data: { repository } },
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
     variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: 'true' }] : [] },
-    rulesets: rest ? [{ name: RULESET.name }] : [],
+    rulesets: [{ name: RULESET.name, enforcement: rest ? 'active' : 'disabled' }],
   };
   for (const [name, answer] of Object.entries(answers)) {
     writeFileSync(join(folder, name), JSON.stringify(answer));
