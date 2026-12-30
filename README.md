@@ -89,11 +89,11 @@ To count again, run `node scripts/results.ts andymai/gridfinity-layout-tool daik
 
 The agent runs code that it wrote, and it reads text from a public site. The factory takes for granted that an agent can go wrong, and limits what it can reach.
 
-| Job     | What runs there                               | What its tokens can do                                                                                          |
-| ------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Work    | The agent, and the scripts of the project     | Read the code and the issues. The token of the Claude account is for the agent, and its commands do not get it. |
-| Queue   | Only the code of the factory                  | Start workflows, and write issues. They cannot change the code.                                                 |
-| Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                   |
+| Job     | What runs there                               | What its tokens can do                                                                                        |
+| ------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Work    | The agent, and the scripts of the project     | Read code, issues and logs. The token of the Claude account is for the agent, and its commands do not get it. |
+| Queue   | Only the code of the factory                  | Start workflows, and write issues. They cannot change the code.                                               |
+| Publish | Only the code of the factory, on a new runner | Write contents, issues and pull requests. They cannot change a workflow file.                                 |
 
 From the issue and its comments, the agent gets only the text of the maintainers and of the App. From a pull request, it also gets the reviews of the accounts that the config names, and the logs of the required checks that failed, when only maintainers or the App started their runs. It also reads the files of the project, such as the code and `CLAUDE.md`. [Safety](docs/safety.md) lists each property with the test that proves it, and the limits.
 
