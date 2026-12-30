@@ -1,5 +1,5 @@
 import { run } from './command.ts';
-import type { PullDetails } from './fix.ts';
+import type { FailedCheck, PullDetails } from './fix.ts';
 import { LABELS, type Comment, type Issue, type IssueState } from './issue.ts';
 import { refuseToken } from './pull.ts';
 
@@ -19,6 +19,13 @@ export interface NewPull {
 export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
   readonly readPull: (pull: number) => PullDetails;
+  /**
+   * Who started the run of a check the first time and the last time. The name of
+   * a deleted account is empty. The list is empty when GitHub does not say it.
+   */
+  readonly startersOf: (check: number) => readonly string[];
+  /** The log of a check, or null when GitHub does not give it. */
+  readonly readLog: (check: number) => string | null;
   /** All issues with the label, also the closed ones. */
   readonly listIssues: (label: string) => readonly IssueState[];
   /** When the issue got the label the last time, in milliseconds. */
@@ -57,7 +64,11 @@ interface RestIssue {
 
 interface RestPull {
   /** The repository is null when a person deleted the fork. */
-  readonly head: { readonly ref: string; readonly repo: { readonly id: number } | null };
+  readonly head: {
+    readonly ref: string;
+    readonly sha: string;
+    readonly repo: { readonly id: number } | null;
+  };
   readonly base: { readonly repo: { readonly id: number } };
 }
 
@@ -104,6 +115,12 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       `repos/${repo}/${path}?per_page=100`,
       `.[] | {author: (.user.login // ""), body: (.body // ""), ${fields}} | tojson`
     ).map((line) => JSON.parse(line) as T);
+
+  const failedChecks = (ref: string): readonly FailedCheck[] =>
+    lines(
+      `repos/${repo}/commits/${encodeURIComponent(ref)}/check-runs?per_page=100`,
+      '.check_runs[] | select(.conclusion | IN("failure", "timed_out", "startup_failure")) | {id, name} | tojson'
+    ).map((line) => JSON.parse(line) as FailedCheck);
 
   const addLabel = (issue: number, label: string): void => {
     api([`repos/${repo}/issues/${issue}/labels`, '-f', `labels[]=${label}`]);
@@ -174,7 +191,30 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
           `${path}/comments`,
           'createdAt: .created_at, id, replyTo: .in_reply_to_id, path, line'
         ),
+        failedChecks: failedChecks(head.sha),
       };
+    },
+    // A job of GitHub Actions has the number of its check. Another service has no job, so both fail.
+    startersOf: (check) => {
+      try {
+        const job = `repos/${repo}/actions/jobs/${check}`;
+        const [runId, attempt] = lines(job, '.run_id, .run_attempt', []);
+        const path = `repos/${repo}/actions/runs/${runId}/attempts/${attempt}`;
+        const filter = '[.actor.login, .triggering_actor.login] | map(. // "") | tojson';
+        return JSON.parse(api([path, '--jq', filter])) as string[];
+      } catch {
+        note(`GitHub did not say who started the check ${check}.`);
+        return [];
+      }
+    },
+    readLog: (check) => {
+      try {
+        // The CLI refuses a text with colors without this option.
+        return api(['--allow-escape-sequences', `repos/${repo}/actions/jobs/${check}/logs`]);
+      } catch {
+        note(`GitHub did not give the log of the check ${check}.`);
+        return null;
+      }
     },
     listIssues: (label) =>
       lines(
@@ -196,11 +236,7 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const filter = '.workflow_runs[] | select(.status != "completed") | .display_title | tojson';
       return lines(path, filter, []).map((title) => Number(/#(\d+)"$/.exec(title)?.[1]) || null);
     },
-    failingChecks: (branch) =>
-      lines(
-        `repos/${repo}/commits/${encodeURIComponent(branch)}/check-runs?per_page=100`,
-        '.check_runs[] | select(.conclusion | IN("failure", "timed_out", "startup_failure")) | .name'
-      ),
+    failingChecks: (branch) => failedChecks(branch).map(({ name }) => name),
     startWorker: (issue) => {
       const path = `repos/${repo}/actions/workflows/${WORKER_FILE}/dispatches`;
       api([path, '-f', `ref=${WORKER_BRANCH}`, '-f', `inputs[issue]=${issue}`]);

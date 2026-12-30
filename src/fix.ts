@@ -2,6 +2,7 @@ import { buildBrief } from './brief.ts';
 import type { ProjectConfig } from './config.ts';
 import { holdReason, isTrusted, issueOfBranch, normalizeLogin } from './issue.ts';
 import type { Comment, Issue } from './issue.ts';
+import { endOfLog } from './text.ts';
 
 /** A comment on a line of the change, or an answer to one. */
 export interface ReviewComment extends Comment {
@@ -13,6 +14,18 @@ export interface ReviewComment extends Comment {
   readonly line: number | null;
 }
 
+/** A check that failed on the newest commit of the pull request. */
+export interface FailedCheck {
+  readonly id: number;
+  readonly name: string;
+}
+
+/** The log is null when the agent must not read it, or when GitHub does not give it. */
+export interface CheckLog {
+  readonly name: string;
+  readonly log: string | null;
+}
+
 /** What a pull request has on top of an issue. */
 export interface PullDetails {
   readonly branch: string;
@@ -20,6 +33,7 @@ export interface PullDetails {
   /** The text that a review has next to its comments on lines. */
   readonly reviews: readonly Comment[];
   readonly reviewComments: readonly ReviewComment[];
+  readonly failedChecks: readonly FailedCheck[];
 }
 
 /** Completes a sentence that starts with the pull request: why the worker must not start on it. */
@@ -66,10 +80,43 @@ function showThread(thread: readonly ReviewComment[]): string {
   return [`### \`${first?.path}\`${line}`, ...comments].join('\n\n');
 }
 
+/**
+ * A log can show text of the person who started the run, for example of a
+ * review by a stranger. So each person who started it must be trusted.
+ */
+export function readCheckLogs(
+  failed: readonly FailedCheck[],
+  config: ProjectConfig,
+  github: {
+    readonly startersOf: (check: number) => readonly string[];
+    readonly readLog: (check: number) => string | null;
+  }
+): readonly CheckLog[] {
+  return failed
+    .filter(({ name }) => config.requiredChecks.includes(name))
+    .map(({ id, name }) => {
+      const starters = github.startersOf(id);
+      const isReadableLog =
+        starters.length > 0 && starters.every((starter) => isTrusted(starter, config));
+      return { name, log: isReadableLog ? github.readLog(id) : null };
+    });
+}
+
+function showCheck({ name, log }: CheckLog): string {
+  if (log === null) {
+    return `### ${name}\n\nIts log is not here, because GitHub did not give it, or because a person who is not trusted started the run.`;
+  }
+  const end = endOfLog(log);
+  const ticks = (end.match(/`+/g) ?? []).map((run) => run.length);
+  const fence = '`'.repeat(Math.max(2, ...ticks) + 1);
+  return `### ${name}\n\nThe end of its log:\n\n${fence}\n${end}\n${fence}`;
+}
+
 /** The task of a fix round, or null when nothing is open on the pull request. */
 export function buildFixBrief(
   pull: Issue,
   { branch, reviews, reviewComments }: PullDetails,
+  checks: readonly CheckLog[],
   issue: Issue,
   config: ProjectConfig
 ): string | null {
@@ -78,12 +125,14 @@ export function buildFixBrief(
     ...reviews.filter((review) => isReadable(review, config)),
     ...pull.comments.filter(({ author }) => isTrusted(author, config)),
   ].toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  if (threads.length + comments.length === 0) return null;
+  if (threads.length + checks.length + comments.length === 0) return null;
   return [
     `# Open findings of pull request #${pull.number}: ${pull.title}`,
-    `Source: ${pull.url}. Its commits are on \`origin/${branch}\`. Text from other people is left out on purpose, and this brief does not name the checks that failed. Task #${issue.number} at the end is the issue that the pull request closes.`,
+    `Source: ${pull.url}. Its commits are on \`origin/${branch}\`. Text from other people is left out on purpose. Task #${issue.number} at the end is the issue that the pull request closes.`,
     ...(threads.length > 0 ? ['## Review comments without an answer'] : []),
     ...threads.map(showThread),
+    ...(checks.length > 0 ? ['## Required checks that failed'] : []),
+    ...checks.map(showCheck),
     ...(comments.length > 0 ? ['## Comments'] : []),
     ...comments.map((comment) => showComment('###', comment)),
     buildBrief(issue, config),
