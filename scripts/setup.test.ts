@@ -17,14 +17,15 @@ echo "gh $*" >> "$folder/log"
 case "$*" in
   'secret set '*) cat > "$folder/in-$3"; exit "$GH_STATUS" ;;
   *'--input -') name="$(basename "$4")"; cat > "$folder/in-$name"
-    [ "$name" != "$LOST" ] || { mv "$folder/graphql-after" "$folder/graphql"; exit 1; }
-    [ "$name" != "$REFUSED" ] || exit 1
+    [ "$name" != "$LOST" ] || exit 1
+    [ "$name" != "$REFUSED" ] || { echo '{"message":"No","status":"422"}'; exit 1; }
     echo "{\\"sha\\":\\"new-$name\\",\\"html_url\\":\\"https://pull\\"}" ;;
   'api -X DELETE '*) exit "\${DELETE_STATUS:-0}" ;;
   # GitHub finds a name in any case, and answers with the right one.
   'api apps/'[Mm]y-[Aa]pp) echo '{"id":7}' ;;
   'api users/'[Mm]y-[Aa]pp%5Bbot%5D) echo '{"id":8,"login":"my-app[bot]"}' ;;
   'api users/no-app'*) exit 1 ;;
+  "api --paginate repos/o/r/rulesets/$GONE?"*) exit 1 ;;
   *graphql*) jq "\${@: -1}" "$folder/graphql" ;;
   *) jq -r "\${@: -1}" "$folder/$(basename "\${3%\\?*}")" ;;
 esac
@@ -48,8 +49,6 @@ const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
 const COMPLETE: Project = { files: true, rest: true };
 
-const withPull = (url: string) => ({ associatedPullRequests: { nodes: [{ url }] } });
-
 function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const folder = aFolder();
   const { files, rest, admin = true, enabled = 'true', pull } = project;
@@ -58,16 +57,12 @@ function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
   const repository = {
     viewerCanAdminister: admin,
     defaultBranchRef: { name: 'trunk', target: { oid: 'abc', tree: { oid: 'def' } } },
-    setup: pull ? withPull(pull) : null,
+    setup: pull ? { associatedPullRequests: { nodes: [{ url: pull }] } } : null,
     runner: rest ? { name: 'factory/runner' } : null,
     ...Object.fromEntries(FILES.map((_, index) => [`file${index}`, file])),
   };
-  const answerWith = (branch: object | null) => ({
-    data: { viewer: { login: 'ann' }, repository: { ...repository, setup: branch } },
-  });
   const answers = {
-    graphql: answerWith(repository.setup),
-    'graphql-after': answerWith(withPull('https://opened')),
+    graphql: { data: { viewer: { login: 'ann' }, repository } },
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
     variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: enabled }] : [] },
     'factory%2Frunner': (rest ? RULESET.rules : RULESET.rules.slice(1)).map(({ type }) => ({
@@ -146,13 +141,11 @@ describe('setup', () => {
     expect(changes.at(-1)).toBe('gh api -X DELETE repos/o/r/git/refs/heads/factory/setup');
   });
 
-  it('keeps the pull request when only the answer of GitHub gets lost', () => {
+  it('keeps its branch when GitHub gives no answer about the pull request', () => {
     const { status, output, changes } = setup(NEW, [], { ...VARIABLES, LOST: 'pulls' });
-    expect(output).toContain('https://opened');
-    expect({ status, deletes: changes.join().includes('DELETE') }).toEqual({
-      status: 0,
-      deletes: false,
-    });
+    expect(status).toBe(1);
+    expect(output).toContain('Run this command again.');
+    expect(changes.join()).not.toContain('DELETE');
   });
 
   it('keeps a branch that it did not make', () => {
@@ -198,6 +191,12 @@ describe('setup', () => {
     const { status, input } = setup({ ...COMPLETE, bypass });
     expect(status).toBe(0);
     expect(input('rulesets') !== '').toBe(isAdded);
+  });
+
+  it('adds its ruleset when it cannot read the one that is there', () => {
+    const { status, input } = setup(COMPLETE, [], { ...VARIABLES, GONE: '5' });
+    expect(status).toBe(0);
+    expect(JSON.parse(input('rulesets'))).toEqual(RULESET);
   });
 
   it('changes nothing when the variable is there without a value', () => {

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -109,9 +110,6 @@ function fillFiles(paths: readonly string[], maintainer: string, followsMain: bo
   return new Map(paths.map((path) => [path, fill(path)]));
 }
 
-const linkOf = (branch: Repository['setup']): string | null =>
-  branch?.associatedPullRequests.nodes[0]?.url ?? null;
-
 /** Makes one commit through the API, so the command needs no clone of the project. */
 function openPull(repo: string, base: Branch, files: ReadonlyMap<string, string>): void {
   const create = (path: string, body: object): { readonly sha: string } =>
@@ -127,15 +125,18 @@ function openPull(repo: string, base: Branch, files: ReadonlyMap<string, string>
   const { sha } = create('commits', commit);
   create('refs', { ref: `refs/heads/${SETUP_BRANCH}`, sha });
   const pull = { title: PULL_TITLE, body: pullText(files), head: SETUP_BRANCH, base: base.name };
-  let url: string | null;
-  try {
-    url = JSON.parse(post(`repos/${repo}/pulls`, pull)).html_url;
-  } catch {
-    // The answer can get lost after GitHub opened it, and without the branch it closes.
-    url = linkOf(readGitHub(repo).repository.setup);
+  // Not with `run`, because its error does not have the answer of GitHub.
+  const { status, stdout } = spawnSync(
+    'gh',
+    ['api', '-X', 'POST', `repos/${repo}/pulls`, '--input', '-'],
+    { input: JSON.stringify(pull), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] }
+  );
+  if (status === 0) return say(JSON.parse(stdout).html_url);
+  if (/"status":\s*"4\d\d"/.test(stdout)) {
+    throw new Error(`GitHub did not open the pull request. ${deleteBranch(repo)}`);
   }
-  if (url === null) throw new Error(`GitHub did not open the pull request. ${deleteBranch(repo)}`);
-  say(url);
+  // GitHub can still open it, and it closes a pull request that loses its branch.
+  throw new Error('GitHub gave no answer about the pull request. Run this command again.');
 }
 
 /** The next run opens no pull request while the branch is there. Gives what a person does next. */
@@ -173,8 +174,13 @@ function readRunnerRules(repo: string): string[] {
     JSON.parse(line)
   );
   const isStrict = (id: number): boolean => {
-    const [actors = 'null'] = list(`repos/${repo}/rulesets/${id}`, '.bypass_actors | tojson');
-    return isAdminOnly(JSON.parse(actors));
+    try {
+      const [actors = 'null'] = list(`repos/${repo}/rulesets/${id}`, '.bypass_actors | tojson');
+      return isAdminOnly(JSON.parse(actors));
+    } catch {
+      // The command then adds its own ruleset, and that can only add protection.
+      return false;
+    }
   };
   const strict = new Set([...new Set(rules.map(([, id]) => id))].filter(isStrict));
   return rules.filter(([, id]) => strict.has(id)).map(([type]) => type);
@@ -192,7 +198,7 @@ function setup(repo: string, { isDry, followsMain, replaceSecrets }: Options): v
     {
       secrets: list(`repos/${repo}/actions/secrets`, '.secrets[].name'),
       files: FILES.filter((_, index) => found[`file${index}`] !== null),
-      setupBranch: branch && { pull: linkOf(branch) },
+      setupBranch: branch && { pull: branch.associatedPullRequests.nodes[0]?.url ?? null },
       hasRunnerBranch: runner !== null,
       runnerRules: readRunnerRules(repo),
       enabled: enabled === undefined ? null : (JSON.parse(enabled) as string),
