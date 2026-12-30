@@ -125,7 +125,7 @@ const refuse = () => {
 };
 
 describe('finishedIssue', () => {
-  const event = { issue: '4', label: 'factory:pr-open', sender: 'builder[bot]' };
+  const event = { issue: '4', label: 'factory:pr-open', sender: 'builder[bot]', attempt: '1' };
 
   it('is the issue that got its result from the App', () => {
     expect(finishedIssue(event, config)).toBe(4);
@@ -133,6 +133,7 @@ describe('finishedIssue', () => {
 
   it.each([
     ['a person sets the label by hand', { sender: 'ann' }],
+    ['a person runs the queue again with an old label', { attempt: '2' }],
     ['the issue only waits', { label: 'factory:queued' }],
     ['the run starts', { label: 'factory:running' }],
     ['the schedule starts the queue', { issue: '', label: '' }],

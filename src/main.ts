@@ -55,7 +55,8 @@ const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
   dispatch: () => {
     const { config } = readProject('.');
     const { ISSUE: issue = '', LABEL: label = '', SENDER: sender = '' } = process.env;
-    const finished = finishedIssue({ issue, label, sender }, config);
+    const attempt = env('GITHUB_RUN_ATTEMPT');
+    const finished = finishedIssue({ issue, label, sender, attempt }, config);
     dispatch(env('BASE'), config, { github: github(), note, now: Date.now(), finished });
   },
   prepare: () => {

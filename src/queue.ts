@@ -59,6 +59,8 @@ export interface LabelEvent {
   readonly issue: string;
   readonly label: string;
   readonly sender: string;
+  /** From 2 on, the event is old, and a new run of the issue can work now. */
+  readonly attempt: string;
 }
 
 /**
@@ -66,11 +68,12 @@ export interface LabelEvent {
  * set the same label while a run works.
  */
 export function finishedIssue(
-  { issue, label, sender }: LabelEvent,
+  { issue, label, sender, attempt }: LabelEvent,
   { app }: ProjectConfig
 ): number | null {
   const results: readonly string[] = [LABELS.prOpen, LABELS.blocked, LABELS.failed];
-  return sender === app.login && results.includes(label) ? Number(issue) : null;
+  const isEnd = attempt === '1' && sender === app.login && results.includes(label);
+  return isEnd ? Number(issue) : null;
 }
 
 export interface QueueServices {
