@@ -21,7 +21,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 A run can also start with the number of a pull request. This works only on a public repo, because the token has no right to read the pull requests of a private one. The same rules hold for the comments, and two more rules hold:
 
 - **The branch** must be in the repo itself, and its name must have the form that the factory gives.
-- **A review** reaches the agent when a maintainer, the App or one of the `reviewers` in the config wrote it. So a project trusts all the text that its `reviewers` write in a review.
+- **A review** reaches the agent when a maintainer, the App or one of the `reviewers` in the config wrote it. So a project trusts the text that its `reviewers` write in a review. A stranger can talk to a review bot, so a comment of a reviewer after one of a stranger in the same thread stays out. If your review service can ignore strangers, turn that on, because a stranger can also change its next review.
 
 ## Which test proves each property
 

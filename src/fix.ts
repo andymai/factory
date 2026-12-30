@@ -34,13 +34,32 @@ export function refuseFix(
   return holdReason(pull, config);
 }
 
+const isReadable = ({ author }: Comment, config: ProjectConfig): boolean =>
+  isTrusted(author, config) || config.reviewers.includes(author);
+
 /**
  * Only the App closes a thread. An answer of a maintainer can ask for a change,
  * and an answer of a stranger must not hide a finding.
  */
-function openThreads(comments: readonly ReviewComment[], { app }: ProjectConfig) {
+const isOpen = (thread: readonly ReviewComment[], config: ProjectConfig): boolean =>
+  thread.findLast((comment) => isReadable(comment, config))?.author !== config.app.login;
+
+/** A stranger can ask a review bot to say something, so its comments after theirs stay out. */
+function readableComments(thread: readonly ReviewComment[], config: ProjectConfig) {
+  const stranger = thread.findIndex((comment) => !isReadable(comment, config));
+  return thread.filter(
+    ({ author }, index) =>
+      isTrusted(author, config) ||
+      (config.reviewers.includes(author) && (stranger === -1 || index < stranger))
+  );
+}
+
+function openThreads(comments: readonly ReviewComment[], config: ProjectConfig) {
   const threads = Map.groupBy(comments, ({ id, replyTo }) => replyTo ?? id);
-  return [...threads.values()].filter((thread) => thread.at(-1)?.author !== app.login);
+  return [...threads.values()]
+    .filter((thread) => isOpen(thread, config))
+    .map((thread) => readableComments(thread, config))
+    .filter((thread) => thread.length > 0);
 }
 
 const showComment = (level: string, { author, body, createdAt }: Comment): string =>
@@ -60,11 +79,9 @@ export function buildFixBrief(
   issue: Issue,
   config: ProjectConfig
 ): string | null {
-  const isReadable = ({ author }: Comment): boolean =>
-    isTrusted(author, config) || config.reviewers.includes(author);
-  const threads = openThreads(reviewComments.filter(isReadable), config);
+  const threads = openThreads(reviewComments, config);
   const comments = [
-    ...reviews.filter(isReadable),
+    ...reviews.filter((review) => isReadable(review, config)),
     ...pull.comments.filter(({ author }) => isTrusted(author, config)),
   ].toSorted((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   if (threads.length + comments.length === 0) return null;
