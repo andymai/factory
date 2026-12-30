@@ -1,0 +1,59 @@
+import type { ProjectConfig } from './config.ts';
+
+export interface Comment {
+  readonly author: string;
+  readonly body: string;
+  readonly createdAt: string;
+}
+
+export interface Issue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+  readonly author: string;
+  readonly isOpen: boolean;
+  readonly isPullRequest: boolean;
+  readonly labels: readonly string[];
+  readonly assignees: readonly string[];
+  readonly comments: readonly Comment[];
+}
+
+/** How a run of the worker ended, as a label on the issue. */
+export const LABELS = {
+  prOpen: 'factory:pr-open',
+  blocked: 'factory:blocked',
+  failed: 'factory:failed',
+} as const;
+
+type Trust = Pick<ProjectConfig, 'maintainers' | 'app'>;
+
+/** GitHub names an App's account `my-app[bot]` in the REST API and `app/my-app` in the output of gh. */
+export const normalizeLogin = (login: string): string =>
+  login.startsWith('app/') ? `${login.slice('app/'.length)}[bot]` : login;
+
+/** Only the maintainers and the factory's own App. Everyone else can write on a public issue. */
+export function isTrusted(login: string, { maintainers, app }: Trust): boolean {
+  const name = normalizeLogin(login);
+  return name === app.login || maintainers.includes(name);
+}
+
+/** Completes a sentence that starts with the issue: why a person keeps it from the factory. */
+export function holdReason(
+  { labels, assignees }: Pick<Issue, 'labels' | 'assignees'>,
+  { holdLabels }: Pick<ProjectConfig, 'holdLabels'>
+): string | null {
+  const label = holdLabels.find((name) => labels.includes(name));
+  if (label !== undefined) return `has the ${label} label`;
+  const assignee = assignees.at(0);
+  return assignee === undefined ? null : `is assigned to ${assignee}`;
+}
+
+/** Completes the same sentence: why the worker must not start on the issue. */
+export function refuseWork(issue: Issue, config: ProjectConfig): string | null {
+  if (issue.isPullRequest) return 'is a pull request';
+  if (!issue.isOpen) return 'is closed';
+  if (!isTrusted(issue.author, config)) return 'is not by a trusted author';
+  if (issue.labels.includes(LABELS.prOpen)) return `has the ${LABELS.prOpen} label`;
+  return holdReason(issue, config);
+}
