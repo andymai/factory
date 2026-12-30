@@ -1,0 +1,27 @@
+src/agent.ts
+  s_01efaecd3158e0::t_8f910c34633a5f 1-76
+agents/factory-reviewer.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-54
+agents/factory-rule-reviewer.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-38
+prompts/worker.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-74
+src/agent.test.ts
+  s_01efaecd3158e0::t_8e8cfa151f6601 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3cd4f7acdc419b2f9c70b4ccaeca2a7b5350ad1c",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
