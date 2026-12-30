@@ -137,20 +137,15 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     }
   };
 
-  /** Tries two times, because no request of the App follows that could find a late pull request. */
   const openAsPerson = (pull: NewPull): number | { readonly tokenFault: string } => {
     const fault = refuseToken(personalToken);
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        // Without a token that works, a person can still have opened it by hand before a second run.
-        const number =
-          personalToken !== null && fault === null
-            ? tryCreate(pull, personalToken)
-            : findOpen(pull);
-        if (number !== null) return number;
-      } catch {
-        note('GitHub did not say if the pull request is open.');
-      }
+    try {
+      // Without a token that works, a person can still have opened it by hand before a second run.
+      const number =
+        personalToken !== null && fault === null ? tryCreate(pull, personalToken) : findOpen(pull);
+      if (number !== null) return number;
+    } catch {
+      note('GitHub did not say if the pull request is open.');
     }
     return { tokenFault: fault ?? NOT_OPENED };
   };

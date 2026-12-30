@@ -23,6 +23,8 @@ interface Scene {
   readonly failedPushes?: number;
   /** Why the token of the person does not work, in a project that needs a person as the author. */
   readonly tokenFault?: string;
+  /** How many times the token does not work. */
+  readonly faults?: number;
 }
 
 const TOO_LARGE: Scene = { work: (cwd) => commitFiles(cwd, { 'src/a.ts': 400 }) };
@@ -35,6 +37,7 @@ async function run({
   work = (cwd) => commitFiles(cwd, { 'src/a.ts': 3 }),
   failedPushes = 0,
   tokenFault,
+  faults = Infinity,
 }: Scene) {
   const origin = aRepo(['readme.md', '.github/ci.yml']);
   const [agent, clean, folder] = ['agent', 'clean', 'files'].map((name) =>
@@ -61,6 +64,8 @@ async function run({
   };
   const versions = [anIssue(issue), anIssue({ ...issue, ...later })] as const;
   let reads = 0;
+  let opens = 0;
+  const waits: number[] = [];
   const pulls: NewPull[] = [];
   const labels: string[] = [];
   const comments: string[] = [];
@@ -83,15 +88,17 @@ async function run({
         setOutcome: (_issue, label) => void labels.push(label),
         comment: (_issue, body) => void comments.push(body),
         openPull: (pull, personAsAuthor) =>
-          personAsAuthor && tokenFault !== undefined ? { tokenFault } : pulls.push(pull),
+          personAsAuthor && tokenFault !== undefined && opens++ < faults
+            ? { tokenFault }
+            : pulls.push(pull),
       },
       git: flaky,
       note: (line) => void notes.push(line),
-      wait: () => Promise.resolve(),
+      wait: (ms) => Promise.resolve(void waits.push(ms)),
     }
   );
   const isPushed = git(origin, 'branch', '--list', BRANCH) !== '';
-  return { pulls, labels, comment: comments.join('\n'), isPushed, pushes, notes };
+  return { pulls, labels, comment: comments.join('\n'), isPushed, pushes, notes, opens, waits };
 }
 
 describe('publish', () => {
@@ -202,6 +209,14 @@ describe('publish', () => {
     expect(comment).toContain('If the token is missing, expired or wrong, set the secret');
     expect(comment).toContain('\n> Part 1 is the store.');
     expect(notes).toContain(`The factory opened no pull request, because ${tokenFault}.`);
+  });
+
+  it('waits before it looks again for a pull request that GitHub shows late', async () => {
+    const late = await run({ tokenFault: 'GitHub is late', faults: 2 });
+    expect(late).toMatchObject({ opens: 3, waits: [10_000, 20_000], labels: ['factory:pr-open'] });
+    expect(late.pulls).toHaveLength(1);
+    const never = await run({ tokenFault: 'GitHub is late' });
+    expect(never).toMatchObject({ opens: 3, waits: [10_000, 20_000], labels: ['factory:failed'] });
   });
 
   it('gives the text of the agent with a change that is too large', async () => {

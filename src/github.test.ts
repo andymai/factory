@@ -83,7 +83,6 @@ function withGh(
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
-  github_pat_slow*) [ "$(grep -c '^github_pat_slow' '${log}')" -gt 1 ] && echo 9 ;;
   github_pat_old* |*DELETE*failed | *title=bad*) exit 1 ;;
   *state=open*) echo ${open} ;;
   *pulls/7/reviews?per_page*) jq -r "\${@: -1}" '${folder}/reviews' ;;
@@ -246,7 +245,7 @@ describe('openPull', () => {
   it.each([
     ['is missing', null, 0, 'is missing'],
     ['is not fine-grained', 'ghp_wide', 0, 'is not a fine-grained token'],
-    ['is refused by GitHub', 'github_pat_old', 2, 'could not open the pull request'],
+    ['is refused by GitHub', 'github_pat_old', 1, 'could not open the pull request'],
   ])(
     'never lets the App replace a person when the token %s',
     (_name, token, requests, tokenFault) => {
@@ -259,10 +258,10 @@ describe('openPull', () => {
     }
   );
 
-  it.each(['github_pat_new', 'github_pat_slow'])('makes the owner of %s the author', (token) => {
-    const { github, calls } = withGh(token);
+  it('makes the owner of a token that works the author', () => {
+    const { github, calls } = withGh('github_pat_new');
     expect(github.openPull(PULL, true)).toBe(9);
-    expect(calls().at(-1)).toBe(`${token} ${REQUEST}`);
+    expect(calls()).toEqual([`github_pat_new ${REQUEST}`]);
   });
 
   it.each([
