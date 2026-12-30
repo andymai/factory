@@ -46,6 +46,15 @@ describe('refuseChange', () => {
     );
   });
 
+  it('keeps each file name inside its code marks', () => {
+    const reason = refuseChange(
+      change('.github/a`b.yml', '.github/c\n\n@ann\u202e.yml', `.github/${'d'.repeat(4000)}`),
+      aConfig()
+    );
+    expect(reason).toContain('`.github/a?b.yml`, `.github/c??@ann?.yml`, `.github/ddd');
+    expect(reason?.length).toBeLessThan(500);
+  });
+
   it('accepts other files', () => {
     const paths = ['package.json', 'CLAUDE.md', 'docs/site.json', 'scripts/deploy/x.ts'];
     expect(refuseChange(change(...paths), config)).toBeNull();
