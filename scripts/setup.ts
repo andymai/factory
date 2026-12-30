@@ -85,14 +85,14 @@ function setSecret(repo: string, name: string): void {
   run('gh', ['secret', 'set', name, '--repo', repo], { input });
 }
 
-const readId = (path: string): number => Number(run('gh', ['api', path, '--jq', '.id']));
+const read = (path: string) => JSON.parse(run('gh', ['api', path]));
 
 function readApp(): AppIdentity {
   const name = process.env[APP_VARIABLE] ?? '';
-  const login = `${name}[bot]`;
   try {
-    const userId = readId(`users/${encodeURIComponent(login)}`);
-    return { id: readId(`apps/${name}`), login, userId };
+    // The login of GitHub, because the worker compares it with its case, and a person can write My-App.
+    const { id: userId, login } = read(`users/${encodeURIComponent(`${name}[bot]`)}`);
+    return { id: read(`apps/${name}`).id, login, userId };
   } catch {
     throw new Error(`GitHub did not give the App ${name}, which ${APP_VARIABLE} names.`);
   }
@@ -123,7 +123,23 @@ function openPull(repo: string, base: Branch, files: ReadonlyMap<string, string>
   const { sha } = create('commits', commit);
   create('refs', { ref: `refs/heads/${SETUP_BRANCH}`, sha });
   const pull = { title: PULL_TITLE, body: pullText(files), head: SETUP_BRANCH, base: base.name };
-  say(JSON.parse(post(`repos/${repo}/pulls`, pull)).html_url);
+  let answer: string;
+  try {
+    answer = post(`repos/${repo}/pulls`, pull);
+  } catch {
+    throw new Error(`GitHub did not open the pull request. ${deleteBranch(repo)}`);
+  }
+  say(JSON.parse(answer).html_url);
+}
+
+/** The next run opens no pull request while the branch is there. Gives what a person does next. */
+function deleteBranch(repo: string): string {
+  try {
+    run('gh', ['api', '-X', 'DELETE', `repos/${repo}/git/refs/heads/${SETUP_BRANCH}`]);
+    return 'Run this command again.';
+  } catch {
+    return `Delete the branch ${SETUP_BRANCH}, and run this command again.`;
+  }
 }
 
 function act(repo: string, base: Branch, files: ReadonlyMap<string, string>, step: Step): void {

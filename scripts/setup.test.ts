@@ -17,9 +17,12 @@ echo "gh $*" >> "$folder/log"
 case "$*" in
   'secret set '*) cat > "$folder/in-$3"; exit "$GH_STATUS" ;;
   *'--input -') name="$(basename "$4")"; cat > "$folder/in-$name"
+    [ "$name" != "$REFUSED" ] || exit 1
     echo "{\\"sha\\":\\"new-$name\\",\\"html_url\\":\\"https://pull\\"}" ;;
-  'api apps/my-app --jq .id') echo 7 ;;
-  'api users/my-app%5Bbot%5D --jq .id') echo 8 ;;
+  'api -X DELETE '*) exit "\${DELETE_STATUS:-0}" ;;
+  # GitHub finds a name in any case, and answers with the right one.
+  'api apps/'[Mm]y-[Aa]pp) echo '{"id":7}' ;;
+  'api users/'[Mm]y-[Aa]pp%5Bbot%5D) echo '{"id":8,"login":"my-app[bot]"}' ;;
   'api users/no-app'*) exit 1 ;;
   *graphql*) jq "\${@: -1}" "$folder/graphql" ;;
   *) jq -r "\${@: -1}" "$folder/$(basename "\${3%\\?*}")" ;;
@@ -74,7 +77,7 @@ function setup(project: Project, args: string[] = [], env: object = VARIABLES) {
     const path = join(folder, `in-${name}`);
     return existsSync(path) ? readFileSync(path, 'utf8') : '';
   };
-  const changes = log.split('\n').filter((line) => /POST|secret set|^op /.test(line));
+  const changes = log.split('\n').filter((line) => /POST|DELETE|secret set|^op /.test(line));
   return { status, output: stdout + stderr, log, input, changes };
 }
 
@@ -109,6 +112,30 @@ describe('setup', () => {
     expect(output).toContain('https://pull');
     // The branch of the worker, the ruleset and the variable wait for the merge.
     expect(changes.filter((line) => line.includes('POST'))).toHaveLength(4);
+  });
+
+  it('writes the login of the App as GitHub does', () => {
+    const { input } = setup(NEW, [], { ...VARIABLES, FACTORY_APP: 'My-App' });
+    const { app } = JSON.parse(JSON.parse(input('trees')).tree[0].content);
+    expect(app).toEqual({ id: 7, login: 'my-app[bot]', userId: 8 });
+  });
+
+  it.each([
+    ['deletes its branch', '0'],
+    ['gives the first error when the branch stays', '1'],
+  ])('%s when GitHub refuses the pull request', (_name, DELETE_STATUS) => {
+    const env = { ...VARIABLES, REFUSED: 'pulls', DELETE_STATUS };
+    const { status, output, changes } = setup(NEW, [], env);
+    expect(status).toBe(1);
+    expect(output).toContain('GitHub did not open the pull request.');
+    expect(output.includes('Delete the branch factory/setup')).toBe(DELETE_STATUS === '1');
+    expect(changes.at(-1)).toBe('gh api -X DELETE repos/o/r/git/refs/heads/factory/setup');
+  });
+
+  it('keeps a branch that it did not make', () => {
+    const { status, changes } = setup(NEW, [], { ...VARIABLES, REFUSED: 'refs' });
+    expect(status).toBe(1);
+    expect(changes.join()).not.toContain('DELETE');
   });
 
   it('opens no second pull request while the first one is open', () => {
