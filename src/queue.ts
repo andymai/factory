@@ -79,7 +79,7 @@ export function finishedIssue(
 export interface QueueServices {
   readonly github: Omit<
     GitHub,
-    'readIssue' | 'readPull' | 'startersOf' | 'readLog' | 'comment' | 'openPull'
+    'readIssue' | 'readPull' | 'startersOf' | 'readLog' | 'comment' | 'openPull' | 'editPull'
   >;
   readonly note: (line: string) => void;
   readonly now: number;

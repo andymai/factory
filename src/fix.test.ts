@@ -55,6 +55,7 @@ function prepareScene({
       readIssue: (number) => anIssue({ number, ...issue }),
       readPull: () => ({
         branch: BRANCH,
+        head: 'abc',
         isFork: false,
         reviews: [],
         reviewComments: [aReviewComment()],
@@ -71,16 +72,24 @@ const briefOf = (scene: Scene): string => prepareScene(scene).files['brief.md'] 
 describe('the brief of a fix round', () => {
   it('has the open review comments, the failed checks, the comments of the maintainers and the issue', () => {
     const { files, outputs } = prepareScene({
-      pull: { comments: [{ author: 'ann', body: 'Keep the name.\n', createdAt: at }] },
+      pull: {
+        body: '## Why\n\nIt never ends.\n',
+        comments: [{ author: 'ann', body: 'Keep the name.\n', createdAt: at }],
+      },
       details: {
         reviews: [{ author: 'ann', body: 'Almost there.', createdAt: later }],
         failedChecks: [{ id: 31, name: 'Test' }],
       },
     });
-    expect(files['brief.md']).toBe(
+    const rules = /## Rules of a fix round\n[^]*?(?=## Text of)/;
+    const brief = files['brief.md'] ?? '';
+    expect(rules.exec(brief)?.[0]).toContain('{"status": "ready", "answers": "');
+    expect(brief.replace(rules, '')).toBe(
       [
         '# Open findings of pull request #7: fix: the pull request',
         `Source: https://github.com/o/r/pull/7. Its commits are on \`origin/${BRANCH}\`. Text from other people is left out on purpose. Task #5 at the end is the issue that the pull request closes.`,
+        '## Text of the pull request',
+        '```\n## Why\n\nIt never ends.\n```',
         '## Review comments without an answer',
         '### `src/a.ts`, line 12',
         `#### checker[bot], ${at}`,
@@ -99,7 +108,11 @@ describe('the brief of a fix round', () => {
         'The thing is broken.\n',
       ].join('\n\n')
     );
-    expect(outputs).toMatchObject({ branch: 'factory/issue-7-78-1', prompt: 'main: Notes.' });
+    expect(outputs).toMatchObject({
+      branch: 'factory/issue-7-78-1',
+      pull_head: 'abc',
+      prompt: 'main: Notes.',
+    });
   });
 
   it('leaves out the text and the name of a stranger in a comment and in a review', () => {

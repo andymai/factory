@@ -50,6 +50,7 @@ jobs:
       accepted: ${{ steps.prepare.outputs.branch != '' }}
       attempt: ${{ github.run_attempt }}
       start_sha: ${{ steps.project.outputs.sha }}
+      pull_head: ${{ steps.prepare.outputs.pull_head }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out the factory
@@ -120,13 +121,17 @@ jobs:
 
       # The setup of a project can install git hooks. The setting stays for the
       # agent, because a hook would start checks that its prompt does not name.
+      # The setup can use sudo, so the commits of a pull request come after it.
+      # They replace each file that the setup changed.
       - name: Start the work branch
         run: |
           git config core.hooksPath /dev/null
           git switch --quiet --create "$BRANCH"
+          if [ -n "$PULL_HEAD" ]; then git reset --quiet --hard "$PULL_HEAD"; fi
           install -D -m 644 -t "$HOME/.claude/agents" /usr/lib/factory/agents/*.md
         env:
           BRANCH: ${{ steps.prepare.outputs.branch }}
+          PULL_HEAD: ${{ steps.prepare.outputs.pull_head }}
 
       # With bubblewrap and socat, Claude Code puts the agent's commands in their
       # own process namespace, so they cannot read the token from its process. A
@@ -320,6 +325,7 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           FACTORY_PR_TOKEN: ${{ secrets.FACTORY_PR_TOKEN }}
           START_SHA: ${{ needs.work.outputs.start_sha }}
+          PULL_HEAD: ${{ needs.work.outputs.pull_head }}
           WORK_ATTEMPT: ${{ needs.work.outputs.attempt }}
           WORK_FOLDER: ${{ runner.temp }}/work
           WORK_RESULT: ${{ needs.work.result }}

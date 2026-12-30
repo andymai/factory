@@ -72,8 +72,13 @@ function withoutCloses(body: string, issue: number): string {
  * agent's text hides everything after it, and GitHub then also ignores a
  * `Closes` line.
  */
-export function composeBody(agentBody: string | null, issue: number, runUrl: string): string {
+export function composeBody(
+  agentBody: string | null,
+  issue: number,
+  runUrl: string,
+  action: 'opened this pull request' | 'wrote this text' = 'opened this pull request'
+): string {
   const text = withoutCloses(agentBody ?? '', issue).trim();
   const body = cutText(text || '_The worker wrote no text for this pull request._');
-  return `Closes #${issue}. The factory worker opened this pull request in [this run](${runUrl}).\n\n${body}\n`;
+  return `Closes #${issue}. The factory worker ${action} in [this run](${runUrl}).\n\n${body}\n`;
 }

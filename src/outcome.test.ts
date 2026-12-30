@@ -3,8 +3,12 @@ import { parseResult, reportOutcome } from './outcome.ts';
 
 describe('parseResult', () => {
   it.each([
-    ['{"status":"ready"}', { status: 'ready', title: null }],
-    ['{"status":"ready","title":" fix: x "}', { status: 'ready', title: 'fix: x' }],
+    ['{"status":"ready"}', { status: 'ready', title: null, answers: null }],
+    ['{"status":"ready","answers":["a"]}', { status: 'ready', title: null, answers: null }],
+    [
+      '{"status":"ready","title":" fix: x ","answers":" a "}',
+      { status: 'ready', title: 'fix: x', answers: 'a' },
+    ],
     ['{"status":"blocked","question":" Which? "}', { status: 'blocked', question: 'Which?' }],
     [
       '{"status":"failed","reason":"No."}',

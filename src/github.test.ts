@@ -147,6 +147,7 @@ describe('readPull', () => {
     const place = { path: 'a.ts', createdAt: '2026-01-02' };
     expect(withGh().github.readPull(7)).toEqual({
       branch: 'factory/issue-5-1-1',
+      head: 'abc',
       isFork: false,
       reviews: [{ author: 'ann', body: 'Good.', createdAt: '2026-01-02', state: 'APPROVED' }],
       reviewComments: [
@@ -241,6 +242,14 @@ describe('the requests of the queue', () => {
     expect(calls()).toEqual([
       'app api repos/o/r/actions/workflows/factory.yml/dispatches -f ref=factory/runner -f inputs[issue]=5',
     ]);
+  });
+});
+
+describe('editPull', () => {
+  it('sends only the parts that change', () => {
+    const { github, calls } = withGh('github_pat_new');
+    github.editPull(7, { title: 'fix: b' });
+    expect(calls()).toEqual(['app api -X PATCH repos/o/r/pulls/7 -f title=fix: b']);
   });
 });
 
