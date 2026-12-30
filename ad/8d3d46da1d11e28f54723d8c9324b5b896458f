@@ -1,0 +1,21 @@
+test/worker-publish.test.ts
+  s_01efaecd3158e0::t_2aa20afb0e8529 1-78
+.github/workflows/worker.yml
+  s_01efaecd3158e0::t_2aa20afb0e8529 6-8,21-26,47-49,219-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ad8d3d46da1d11e28f54723d8c9324b5b896458f",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
