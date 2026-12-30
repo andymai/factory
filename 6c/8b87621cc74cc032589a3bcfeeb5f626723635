@@ -1,0 +1,21 @@
+.github/factory/config.json
+  s_d24a3fa45459cf::t_2590074fa00f59 9
+test/template.test.ts
+  s_d24a3fa45459cf::t_26ca596a91e735 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6c8b87621cc74cc032589a3bcfeeb5f626723635",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
