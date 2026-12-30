@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { run } from './command.ts';
 import { LABELS, type Issue } from './issue.ts';
 
 export interface NewPull {
@@ -36,11 +36,8 @@ export interface GitHubOptions {
 }
 
 const api = (args: readonly string[], token?: string): string =>
-  execFileSync('gh', ['api', ...args], {
+  run('gh', ['api', ...args], {
     env: token === undefined ? process.env : { ...process.env, GH_TOKEN: token },
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
-    maxBuffer: 64 * 1024 * 1024,
   });
 
 /**

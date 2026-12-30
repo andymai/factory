@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { run } from './command.ts';
 
 /** The git commands of the publish step, in a clean checkout of the project. */
 export interface Git {
@@ -20,13 +20,7 @@ export interface Git {
 }
 
 export function openGit(cwd: string): Git {
-  const output = (args: readonly string[]): string =>
-    execFileSync('git', args, {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'inherit'],
-      maxBuffer: 256 * 1024 * 1024,
-    });
+  const output = (args: readonly string[]): string => run('git', args, { cwd });
   return {
     output,
     fetchBundle: (file, branch) => {
