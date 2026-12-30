@@ -1,0 +1,21 @@
+docs/safety.md
+  s_d24a3fa45459cf::t_fae68e4139ee64 41
+docs/reusable-workflows.md
+  s_d24a3fa45459cf::t_fae68e4139ee64 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db8bf9b59d1bd8dafabc82a5ed0b99bd1bd301c4",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
