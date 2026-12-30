@@ -3,11 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { readProject } from '../src/config.ts';
 import { readWorkflow, readWorkflowAt, ROOT, type Job } from './workflows.ts';
 
-const template = readWorkflow('template/.github/workflows/factory.yml');
-const caller: Job = template.jobs.worker ?? {};
-const [path = '', commit = ''] = (caller.uses ?? '').replace('andymai/factory/', '').split('@');
-/** The worker that a project really runs. The one in this checkout can be newer. */
-const called = readWorkflowAt(commit, path);
+const WORKER = '.github/workflows/worker.yml';
+
+const readCaller = (path: string) => {
+  const workflow = readWorkflow(path);
+  const caller: Job = workflow.jobs.worker ?? {};
+  const [called = '', ref = ''] = (caller.uses ?? '').split('@');
+  return { workflow, caller, called, ref };
+};
+
+const template = readCaller('template/.github/workflows/factory.yml');
+const own = readCaller('.github/workflows/factory.yml');
 
 const LEVELS = ['none', 'read', 'write'];
 const highest = (levels: readonly string[]): string =>
@@ -24,18 +30,49 @@ describe('the files that a project copies', () => {
     expect(notes).not.toBe('');
   });
 
-  it('keep the factory off until a maintainer turns it on', () => {
+  it('pin the factory to a full commit SHA', () => {
+    expect(template.ref).toMatch(/^[0-9a-f]{40}$/);
+    expect(template.workflow.permissions).toEqual({});
+  });
+});
+
+describe('the files of this repo as a project', () => {
+  it('have a config and notes that the factory can read', () => {
+    const { config, notes } = readProject(ROOT);
+    expect(config.refusedPaths).toEqual(
+      expect.arrayContaining(['agents/', 'prompts/worker.md', 'src/refusal.ts'])
+    );
+    expect(notes).not.toBe('');
+  });
+
+  it('name the checks that CI really has', () => {
+    const jobs = Object.values(readWorkflow('.github/workflows/ci.yml').jobs);
+    expect(readProject(ROOT).config.requiredChecks).toEqual(jobs.map((job) => job.name));
+  });
+
+  it('follow the main branch of the factory', () => {
+    expect(own.ref).toBe('main');
+  });
+});
+
+/**
+ * A project that copied the template runs the worker of that commit. A project
+ * that follows `main` runs the worker of this checkout after the merge.
+ */
+describe.each([
+  { name: 'the template', ...template, worker: readWorkflowAt(template.ref, WORKER) },
+  { name: 'this repo', ...own, worker: readWorkflow(WORKER) },
+])('the call of the worker in $name', ({ workflow, caller, called, worker }) => {
+  it('goes to the worker of the factory', () => {
+    expect(called).toBe(`andymai/factory/${WORKER}`);
+  });
+
+  it('keeps the factory off until a maintainer turns it on', () => {
     expect(caller.if).toBe("vars.FACTORY_ENABLED == 'true'");
   });
 
-  it('pin the factory to a full commit SHA', () => {
-    expect(caller.uses).toMatch(
-      /^andymai\/factory\/\.github\/workflows\/worker\.yml@[0-9a-f]{40}$/
-    );
-  });
-
-  it('give the worker each right that its jobs ask for, and no other one', () => {
-    const asked = Object.values(called.jobs).flatMap((job) =>
+  it('gives the worker each right that its jobs ask for, and no other one', () => {
+    const asked = Object.values(worker.jobs).flatMap((job) =>
       Object.entries(job.permissions ?? {})
     );
     const scopes = new Set(asked.map(([scope]) => scope));
@@ -47,23 +84,22 @@ describe('the files that a project copies', () => {
         ])
       )
     );
-    expect(template.permissions).toEqual({});
     expect(caller['cache-mode']).toBe('read');
   });
 
-  it('pass each input and each secret by its name', () => {
-    const call = called.on?.workflow_call;
+  it('passes each input and each secret by its name', () => {
+    const call = worker.on?.workflow_call;
     expect(caller.with).toEqual(passed('inputs', call?.inputs ?? {}));
     expect(caller.secrets).toEqual(passed('secrets', call?.secrets ?? {}));
   });
 
-  it('call a worker that takes the number of a manual start, which GitHub gives as text', () => {
-    expect(template.on?.workflow_dispatch?.inputs.issue?.type).toBe('number');
-    expect(called.on?.workflow_call?.inputs.issue?.type).toBe('string');
+  it('calls a worker that takes the number of a manual start, which GitHub gives as text', () => {
+    expect(workflow.on?.workflow_dispatch?.inputs.issue?.type).toBe('number');
+    expect(worker.on?.workflow_call?.inputs.issue?.type).toBe('string');
   });
 
-  it('run one worker at a time for an issue', () => {
-    expect(template.concurrency).toEqual({
+  it('runs one worker at a time for an issue', () => {
+    expect(workflow.concurrency).toEqual({
       group: 'factory-worker-${{ inputs.issue }}',
       'cancel-in-progress': false,
     });

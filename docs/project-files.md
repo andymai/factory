@@ -2,11 +2,11 @@
 
 A project has three files. [`template/.github`](../template/.github) has an example of each one.
 
-| File                            | What it holds                                         |
-| ------------------------------- | ----------------------------------------------------- |
-| `.github/factory/config.json`   | Settings for the scripts                              |
-| `.github/factory/notes.md`      | Rules for the agent, at the end of its prompt         |
-| `.github/workflows/factory.yml` | The call of the worker at a fixed commit of this repo |
+| File                            | What it holds                                             |
+| ------------------------------- | --------------------------------------------------------- |
+| `.github/factory/config.json`   | Settings for the scripts                                  |
+| `.github/factory/notes.md`      | Rules for the agent, at the end of its prompt             |
+| `.github/workflows/factory.yml` | The call of the worker, in the template at a fixed commit |
 
 ## Settings
 

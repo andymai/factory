@@ -34,6 +34,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 ## The limits
 
+- A project that follows `main` trusts each merge in this repo. [Workflows that a project calls](reusable-workflows.md) says what protects `main`.
 - The agent runs the project's own scripts, and the runner has access to the internet. The list of commands that it may start is a help, not a border. The border is the token that can only read.
 - Claude Code itself needs the token of the Claude account. The isolation keeps this token from the commands of the agent. It is a layer of Claude Code, and not of this repo.
 - The factory closes four ways out of the isolation: `sudo`, Docker, the service manager of the user, and SSH. The runner has many other programs, so a different way can exist. A program that gets out could take the Claude token, but it finds no token that can write.

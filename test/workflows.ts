@@ -19,6 +19,7 @@ export interface Step {
 }
 
 export interface Job {
+  readonly name?: string;
   readonly if?: string;
   readonly uses?: string;
   readonly permissions?: Permissions;
