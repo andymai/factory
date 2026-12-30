@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { canWrite, readWorkflow, workflowFiles } from './workflows.ts';
+
+describe.each(workflowFiles)('%s', (path) => {
+  const { permissions, jobs } = readWorkflow(path);
+  const ownJobs = Object.entries(jobs).filter(([, job]) => job.uses === undefined);
+
+  it('starts with a token that can only read', () => {
+    expect(permissions).toEqual({ contents: 'read' });
+  });
+
+  it('has no job that gives itself a token that can write', () => {
+    const writers = Object.entries(jobs).filter(([, job]) => canWrite(job.permissions));
+    expect(writers.map(([name]) => name)).toEqual([]);
+  });
+
+  it('pins each action to a full commit SHA', () => {
+    const actions = Object.values(jobs).flatMap((job) => [
+      ...(job.uses === undefined ? [] : [job.uses]),
+      ...(job.steps ?? []).flatMap((step) => step.uses ?? []),
+    ]);
+    expect(actions.filter((uses) => !/^[\w./-]+@[0-9a-f]{40}$/.test(uses))).toEqual([]);
+  });
+
+  it('gives each job a time limit', () => {
+    expect(ownJobs.filter(([, job]) => job['timeout-minutes'] === undefined)).toEqual([]);
+  });
+});
+
+describe('canWrite', () => {
+  it.each(['write-all', { contents: 'write' }, { contents: 'read', issues: 'write' }])(
+    'finds the write access in %j',
+    (permissions) => {
+      expect(canWrite(permissions)).toBe(true);
+    }
+  );
+
+  it.each([undefined, 'read-all', {}, { contents: 'read', issues: 'none' }])(
+    'accepts %j',
+    (permissions) => {
+      expect(canWrite(permissions)).toBe(false);
+    }
+  );
+});
