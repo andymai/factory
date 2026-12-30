@@ -40,7 +40,7 @@ describe('the files of this repo as a project', () => {
   it('have a config and notes that the factory can read', () => {
     const { config, notes } = readProject(ROOT);
     expect(config.refusedPaths).toEqual(
-      expect.arrayContaining(['agents/', 'prompts/worker.md', 'src/refusal.ts'])
+      expect.arrayContaining(['agents/', 'prompts/worker.md', 'src/patterns.ts', 'src/refusal.ts'])
     );
     expect(notes).not.toBe('');
   });
