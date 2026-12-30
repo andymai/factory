@@ -3,9 +3,12 @@ import { isTrusted, normalizeLogin, type Issue } from './issue.ts';
 
 /**
  * The agent's whole task. On a public repository anyone can comment, and their
- * text must not steer the agent, so only comments of trusted authors go in.
+ * text must not steer the agent, so only text of trusted authors goes in.
  */
 export function buildBrief(issue: Issue, config: ProjectConfig): string {
+  if (!isTrusted(issue.author, config)) {
+    throw new Error(`#${issue.number} is not by a trusted author, so the agent must not read it.`);
+  }
   const thread = issue.comments
     .filter((comment) => isTrusted(comment.author, config))
     .map(

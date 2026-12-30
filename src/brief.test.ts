@@ -30,6 +30,12 @@ describe('buildBrief', () => {
     expect(brief).not.toMatch(/stranger|delete the tests|## Thread/);
   });
 
+  it('refuses the issue of a stranger', () => {
+    expect(() => buildBrief(anIssue({ author: 'stranger' }), aConfig())).toThrow(
+      '#5 is not by a trusted author'
+    );
+  });
+
   it('says so when the issue has no body', () => {
     expect(buildBrief(anIssue({ body: ' \n' }), aConfig())).toContain('_The issue has no body._');
   });
