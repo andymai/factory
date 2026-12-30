@@ -1,0 +1,23 @@
+prompts/worker.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-74
+agents/factory-rule-reviewer.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-38
+agents/factory-reviewer.md
+  s_01efaecd3158e0::t_9c7ce9d7e8bbed 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "828d466dc9edc89cdd3ad1db0f8585ccff4010c5",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
