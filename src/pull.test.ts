@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { chooseTitle, composeBody } from './pull.ts';
+import { chooseTitle, composeBody, refuseToken } from './pull.ts';
+
+describe('refuseToken', () => {
+  it.each([
+    ['a missing token', null, 'is missing'],
+    ['a token that reaches every repo of its owner', 'ghp_wide', 'is not a fine-grained token'],
+  ])('refuses %s', (_name, token, reason) => {
+    expect(refuseToken(token)).toContain(reason);
+  });
+
+  it('takes a fine-grained token', () => {
+    expect(refuseToken('github_pat_new')).toBeNull();
+  });
+});
 
 describe('chooseTitle', () => {
   const PLAIN = 'Letters keep their color';

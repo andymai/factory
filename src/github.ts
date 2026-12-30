@@ -1,10 +1,13 @@
 import { run } from './command.ts';
 import type { PullDetails } from './fix.ts';
 import { LABELS, type Comment, type Issue, type IssueState } from './issue.ts';
+import { refuseToken } from './pull.ts';
 
 /** The names that `template/.github/workflows/factory.yml` gives to each project. */
 const WORKER_FILE = 'factory.yml';
 const WORKER_BRANCH = 'factory/runner';
+
+const NOT_OPENED = '`FACTORY_PR_TOKEN` could not open the pull request';
 
 export interface NewPull {
   readonly title: string;
@@ -30,7 +33,14 @@ export interface GitHub {
   readonly setOutcome: (issue: Pick<Issue, 'number' | 'labels'>, label: string) => void;
   readonly removeLabel: (issue: number, label: string) => void;
   readonly comment: (issue: number, body: string) => void;
-  readonly openPull: (pull: NewPull) => number;
+  /**
+   * Gives the number of the pull request. With `personAsAuthor`, the App never
+   * opens it, and the answer can be why the personal token does not work.
+   */
+  readonly openPull: (
+    pull: NewPull,
+    personAsAuthor: boolean
+  ) => number | { readonly tokenFault: string };
 }
 
 interface RestIssue {
@@ -55,7 +65,10 @@ type Review = Comment & { readonly state: string };
 
 export interface GitHubOptions {
   readonly repo: string;
-  /** The owner of this token becomes the author of the pull requests. Without it, the App does. */
+  /**
+   * The owner of this token becomes the author of the pull requests. Without it,
+   * the App does, unless the project needs a person as the author.
+   */
   readonly personalToken: string | null;
   readonly note: (line: string) => void;
 }
@@ -110,14 +123,31 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     return Number(api([`repos/${repo}/pulls`, ...args, '--jq', '.number'], token));
   };
 
+  const findOpen = ({ head }: NewPull): number | null => {
+    const path = `repos/${repo}/pulls?state=open&head=${repo.split('/')[0]}:${head}`;
+    return Number(api([path, '--jq', '.[0].number // empty'])) || null;
+  };
+
   /** GitHub can open the pull request, and its answer can still get lost. */
   const tryCreate = (pull: NewPull, token?: string): number | null => {
     try {
       return create(pull, token);
     } catch {
-      const path = `repos/${repo}/pulls?state=open&head=${repo.split('/')[0]}:${pull.head}`;
-      return Number(api([path, '--jq', '.[0].number // empty'])) || null;
+      return findOpen(pull);
     }
+  };
+
+  const openAsPerson = (pull: NewPull): number | { readonly tokenFault: string } => {
+    const fault = refuseToken(personalToken);
+    try {
+      // Without a token that works, a person can still have opened it by hand before a second run.
+      const number =
+        personalToken !== null && fault === null ? tryCreate(pull, personalToken) : findOpen(pull);
+      if (number !== null) return number;
+    } catch {
+      note('GitHub did not say if the pull request is open.');
+    }
+    return { tokenFault: fault ?? NOT_OPENED };
   };
 
   return {
@@ -185,16 +215,13 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     comment: (issue, body) => {
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
     },
-    openPull: (pull) => {
-      // Only a fine-grained token can be limited to this repository and to pull requests.
-      const isFineGrained = personalToken?.startsWith('github_pat_') === true;
-      if (personalToken !== null && !isFineGrained) {
-        note('`FACTORY_PR_TOKEN` is not a fine-grained token, so the App opens the pull request.');
-      }
-      if (personalToken !== null && isFineGrained) {
-        const number = tryCreate(pull, personalToken);
+    openPull: (pull, personAsAuthor) => {
+      if (personAsAuthor) return openAsPerson(pull);
+      if (personalToken !== null) {
+        const fault = refuseToken(personalToken);
+        const number = fault === null ? tryCreate(pull, personalToken) : null;
         if (number !== null) return number;
-        note('`FACTORY_PR_TOKEN` could not open the pull request, so the App opens it.');
+        note(`${fault ?? NOT_OPENED}, so the App is the author.`);
       }
       const number = tryCreate(pull);
       if (number === null) throw new Error('GitHub did not open the pull request.');

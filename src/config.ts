@@ -39,6 +39,8 @@ export interface ProjectConfig {
   readonly refusedText: readonly string[];
   /** Labels that keep an issue away from the factory. */
   readonly holdLabels: readonly string[];
+  /** With true, the App never opens a pull request in place of the owner of the personal token. */
+  readonly personAsAuthor: boolean;
   readonly limits: {
     readonly addedLines: number;
     readonly turns: number;
@@ -88,6 +90,7 @@ const CONFIG_KEYS = [
   'refusedPaths',
   'refusedText',
   'holdLabels',
+  'personAsAuthor',
   'limits',
 ] as const satisfies readonly (keyof ProjectConfig)[];
 
@@ -128,6 +131,11 @@ function countFromZero(value: unknown, name: string): number {
   return Number.isInteger(value) && Number(value) >= 0
     ? Number(value)
     : fail(`"${name}" must be a whole number of 0 or more.`);
+}
+
+function flag(value: unknown, name: string): boolean {
+  if (value === undefined) return false;
+  return typeof value === 'boolean' ? value : fail(`"${name}" must be true or false.`);
 }
 
 function parseApp(value: unknown): AppIdentity {
@@ -197,6 +205,7 @@ export function parseConfig(text: string): ProjectConfig {
     refusedPaths: strings(config.refusedPaths, 'refusedPaths', isPattern),
     refusedText: strings(config.refusedText, 'refusedText'),
     holdLabels: strings(config.holdLabels, 'holdLabels'),
+    personAsAuthor: flag(config.personAsAuthor, 'personAsAuthor'),
     limits: parseLimits(config.limits === undefined ? {} : config.limits),
   };
 }

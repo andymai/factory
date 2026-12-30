@@ -4,13 +4,13 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 
 ## Which job holds which token
 
-| Token                                               | Job     | Who can use it                                        |
-| --------------------------------------------------- | ------- | ----------------------------------------------------- |
-| `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.  |
-| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the task, and Claude Code         |
-| `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                   |
-| App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file. |
-| `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. The secret is optional.           |
+| Token                                               | Job     | Who can use it                                         |
+| --------------------------------------------------- | ------- | ------------------------------------------------------ |
+| `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.   |
+| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the task, and Claude Code          |
+| `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                    |
+| App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file.  |
+| `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. Optional without `personAsAuthor`. |
 
 ## What the text of an issue can reach
 
@@ -37,6 +37,7 @@ A run can also start with the number of a pull request. This works only on a pub
 | A change to CI, to the agent settings or to the code owners does not become a pull request                                                     | [`refusal.test.ts`](../src/refusal.test.ts), [`publish.test.ts`](../src/publish.test.ts) |
 | A file name or an error does not show words of the agent as words of the App                                                                   | [`refusal.test.ts`](../src/refusal.test.ts), [`command.test.ts`](../src/command.test.ts) |
 | A change that one commit makes and the next one takes back still counts                                                                        | [`git.test.ts`](../src/git.test.ts)                                                      |
+| With `personAsAuthor`, the App never opens a pull request, and the reason does not show the token                                              | [`github.test.ts`](../src/github.test.ts)                                                |
 | The worker runs only on the branch whose cache `main` never restores                                                                           | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
 
 ## The limits

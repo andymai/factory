@@ -2,7 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectConfig } from './config.ts';
 import type { Git } from './git.ts';
-import type { GitHub } from './github.ts';
+import type { GitHub, NewPull } from './github.ts';
 import { isTrusted, refuseWork, type Issue } from './issue.ts';
 import { parseResult, reportOutcome, type AgentResult, type Outcome } from './outcome.ts';
 import { chooseTitle, composeBody } from './pull.ts';
@@ -31,6 +31,7 @@ export interface Services {
 }
 
 const PUSH_ATTEMPTS = 3;
+const OPEN_ATTEMPTS = 3;
 const KEPT = 'For 7 days, the commits are in the `factory-work` artifact of the run.';
 
 const failed = (reason: string): Outcome => ({ status: 'failed', reason });
@@ -51,6 +52,19 @@ async function push(commit: string, branch: string, { git, note, wait }: Service
       note(`Push ${attempt} of ${PUSH_ATTEMPTS} failed, so the factory tries again.`);
       await wait(attempt * 10_000);
     }
+  }
+}
+
+/** GitHub can open a pull request, lose the answer, and show the pull request seconds later. */
+async function openAndLook(
+  pull: NewPull,
+  personAsAuthor: boolean,
+  { github, wait }: Services
+): Promise<ReturnType<GitHub['openPull']>> {
+  for (let attempt = 1; ; attempt++) {
+    const opened = github.openPull(pull, personAsAuthor);
+    if (typeof opened === 'number' || attempt === OPEN_ATTEMPTS) return opened;
+    await wait(attempt * 10_000);
   }
 }
 
@@ -95,7 +109,18 @@ async function openPull(
     );
   }
 
-  return { status: 'pr_opened', pr: github.openPull({ title, body, head: branch, base }) };
+  const pull = { title, body, head: branch, base };
+  const opened = await openAndLook(pull, config.personAsAuthor, services);
+  if (typeof opened === 'number') return { status: 'pr_opened', pr: opened };
+  services.note(`The factory opened no pull request, because ${opened.tokenFault}.`);
+  // This also encodes a bracket, which could end the Markdown link.
+  const fields = new URLSearchParams({ expand: '1', title, body: `Closes #${issue.number}` });
+  const page = `${run.repoUrl}/compare/${base}...${branch}?${fields}`;
+  return {
+    status: 'failed',
+    reason: `The work is ready, but this project needs a person as the author. ${opened.tokenFault}. ${place} [Open the pull request by hand](${page}). If the token is missing, expired or wrong, set the secret to a fine-grained token that can write the pull requests of this repository.`,
+    agentText: agentBody,
+  };
 }
 
 async function settle(
