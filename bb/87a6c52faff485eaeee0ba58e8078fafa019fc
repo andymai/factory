@@ -1,0 +1,46 @@
+test/workflows.test.ts
+  s_d24a3fa45459cf::t_dcbf1e2fbda816 38-62
+src/queue.test.ts
+  s_d24a3fa45459cf::t_2a52081d58524d 8,11,15,29-30,33,36-40,53,180-186,215-273,288-289,370-418
+  s_d24a3fa45459cf::t_9c2e937b1f6031 419
+src/github.test.ts
+  s_d24a3fa45459cf::t_2a52081d58524d 51-59,61-62,249-254,272-276,280-283
+  s_d24a3fa45459cf::t_430992a8d38802 284-285
+src/github.ts
+  s_d24a3fa45459cf::t_2a52081d58524d 24-25,30,62-63,116-117,120,295-296,298,300-305,309-310
+.github/workflows/gate.yml
+  s_d24a3fa45459cf::t_f222ddfd9467fd 1-123
+.github/workflows/factory-gate.yml
+  s_d24a3fa45459cf::t_f222ddfd9467fd 1-33
+src/decide.test.ts
+  s_d24a3fa45459cf::t_7a41f863b599b3 23-30
+.github/factory/config.json
+  s_d24a3fa45459cf::t_7a41f863b599b3 8
+src/queue.ts
+  s_d24a3fa45459cf::t_2a52081d58524d 5,12-17,27-28,68-107,129,131-132,134,208,223-227,229-239,243,253-265
+docs/project-files.md
+  s_d24a3fa45459cf::t_7a41f863b599b3 53-54
+  s_d24a3fa45459cf::t_2a52081d58524d 90-91
+.github/actionlint.yaml
+  s_d24a3fa45459cf::t_7a41f863b599b3 13-16,20-22
+test/template.test.ts
+  s_d24a3fa45459cf::t_dcbf1e2fbda816 55,57-58
+README.md
+  s_d24a3fa45459cf::t_f222ddfd9467fd 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb87a6c52faff485eaeee0ba58e8078fafa019fc",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
