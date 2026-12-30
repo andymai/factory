@@ -1,0 +1,64 @@
+# Project files
+
+A project has three files. [`template/.github`](../template/.github) has an example of each one.
+
+| File                            | What it holds                                         |
+| ------------------------------- | ----------------------------------------------------- |
+| `.github/factory/config.json`   | Settings for the scripts                              |
+| `.github/factory/notes.md`      | Rules for the agent, at the end of its prompt         |
+| `.github/workflows/factory.yml` | The call of the worker at a fixed commit of this repo |
+
+## Settings
+
+The factory stops at an unknown key, so a spelling error does not turn off a rule.
+
+| Key              | Value                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `maintainers`    | GitHub names of the people whose issues and comments the agent may read. The first one gets the mentions.        |
+| `app`            | `id` and `login` (`my-app[bot]`) of the GitHub App, and the `userId` from `gh api '/users/my-app[bot]' --jq .id` |
+| `node`           | The Node.js version, for a project that needs one                                                                |
+| `setup`          | Commands that install the project before the agent starts                                                        |
+| `commands`       | The first words of each command that the agent may run, such as `make test`                                      |
+| `requiredChecks` | Names of the checks that must pass on the pull request                                                           |
+| `generatedPaths` | Files that a tool writes. Their lines do not count for the size.                                                 |
+| `refusedPaths`   | Files that only a person changes, on top of the ones that the [factory always refuses](../src/refusal.ts)        |
+| `refusedText`    | Text that no commit, title or description may have, such as one that starts a release                            |
+| `holdLabels`     | Labels that keep an issue away from the worker. An assignee does the same.                                       |
+| `limits`         | `addedLines` (400 at most) and `turns` of the agent                                                              |
+
+In a path, `*` stands for a part of one name, and `**/` for any folders. A folder covers all files in it.
+
+## Notes
+
+Write what a new colleague must know and cannot see in the code:
+
+- the checks to run before a commit
+- the files to read first
+- what must never happen
+
+Do not repeat the rules in `CLAUDE.md`, because the agent reads that file too.
+
+## Secrets
+
+| Secret                    | Where it comes from                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE_CODE_OAUTH_TOKEN` | The output of `claude setup-token`                                                                                                |
+| `FACTORY_APP_PRIVATE_KEY` | The private key of the App. The App can write contents, issues and pull requests, and nothing else.                               |
+| `FACTORY_PR_TOKEN`        | Optional. A fine-grained token for this one repo that can write pull requests. Its owner becomes the author of each pull request. |
+
+## Runner branch
+
+This ruleset lets only an admin of the repo change `factory/runner`. [A branch of its own](runner-branch.md) gives the reason for the branch.
+
+```
+gh api -X POST repos/<owner>/<repo>/rulesets --input - <<'EOF'
+{
+  "name": "factory runner",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/factory/runner"], "exclude": [] } },
+  "rules": [{ "type": "creation" }, { "type": "update" }, { "type": "deletion" }, { "type": "non_fast_forward" }],
+  "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }]
+}
+EOF
+```

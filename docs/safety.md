@@ -1,0 +1,40 @@
+# Safety
+
+An agent that writes code also runs code. On a public repo, it can also read text of anyone. So the factory does not trust the agent, and it limits what a wrong agent can reach.
+
+## Which job holds which token
+
+| Token                                               | Job     | Who can use it                                        |
+| --------------------------------------------------- | ------- | ----------------------------------------------------- |
+| `GITHUB_TOKEN`, read contents and issues            | Work    | The steps that read the issue, and Claude Code        |
+| `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                   |
+| App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file. |
+| `FACTORY_PR_TOKEN`, write pull requests             | Publish | The last step only. The secret is optional.           |
+
+## What the text of an issue can reach
+
+- **It reaches the agent** when its author is a maintainer or the App. The agent gets the title, the body and the comments of these authors.
+- **It does not reach the agent** when another person wrote it. The worker does not start on an issue of another person. It leaves out each comment of another person, and the name too.
+- **It never becomes a command.** The workflow reads the issue in a script, and no `run` line contains text of an issue.
+
+## Which test proves each property
+
+| Property                                                                                                        | Test                                                                                     |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| From an issue, only text of trusted authors reaches the agent                                                   | [`brief.test.ts`](../src/brief.test.ts), [`prepare.test.ts`](../src/prepare.test.ts)     |
+| No job gives itself a token that can write, and each action has a fixed commit                                  | [`workflows.test.ts`](../test/workflows.test.ts)                                         |
+| Only the agent step gets the Claude token, and the agent's commands do not get it                               | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
+| The agent does not run without its isolation, or while one of four known ways leads out of it                   | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
+| The scripts after the agent use no program or setting that it could change, and no step after it holds a secret | [`worker-agent.test.ts`](../test/worker-agent.test.ts)                                   |
+| The publish job starts only the factory, and gives each token to one step                                       | [`worker-publish.test.ts`](../test/worker-publish.test.ts)                               |
+| A change to CI, to the agent settings or to the code owners does not become a pull request                      | [`refusal.test.ts`](../src/refusal.test.ts), [`publish.test.ts`](../src/publish.test.ts) |
+| A file name or an error does not show words of the agent as words of the App                                    | [`refusal.test.ts`](../src/refusal.test.ts), [`command.test.ts`](../src/command.test.ts) |
+| A change that one commit makes and the next one takes back still counts                                         | [`git.test.ts`](../src/git.test.ts)                                                      |
+| The worker runs only on the branch whose cache `main` never restores                                            | [`worker-runner.test.ts`](../test/worker-runner.test.ts)                                 |
+
+## The limits
+
+- The agent runs the project's own scripts, and the runner has access to the internet. The list of commands that it may start is a help, not a border. The border is the token that can only read.
+- Claude Code itself needs the token of the Claude account. The isolation keeps this token from the commands of the agent. It is a layer of Claude Code, and not of this repo.
+- The factory closes four ways out of the isolation: `sudo`, Docker, the service manager of the user, and SSH. The runner has many other programs, so a different way can exist. A program that gets out could take the Claude token, but it finds no token that can write.
+- A bad change can still be in the pull request. The checks, the review and the person who merges must find it.

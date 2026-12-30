@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 466" role="img" aria-labelledby="title desc">
+  <title id="title">From an issue to a merged pull request</title>
+  <desc id="desc">A maintainer starts the worker on an issue. The work job runs the agent on one runner with a token that can only read. A git bundle takes the commits to the publish job on a second runner, which checks them and opens a pull request with a token that can write. The checks and the reviews of the project run on the pull request, and a person merges it. When there is no pull request, the publish job writes a comment with the reason or a question on the issue.</desc>
+  <style>
+    .page { fill: #ffffff; stroke: #d1d9e0; }
+    .read { fill: #ddf4ff; stroke: #54aeff; }
+    .write { fill: #fff1e5; stroke: #fb8f44; }
+    .card { fill: #ffffff; stroke: #818b98; }
+    .line { fill: none; stroke: #59636e; stroke-width: 2; }
+    .tip { fill: #59636e; }
+    text { font: 15px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .name { font-size: 18px; font-weight: 600; }
+    .note { fill: #59636e; }
+    .read-text { fill: #0550ae; font-weight: 600; }
+    .write-text { fill: #953800; font-weight: 600; }
+    @media (prefers-color-scheme: dark) {
+      .page { fill: #0d1117; stroke: #3d444d; }
+      .read { fill: #0c1f3d; stroke: #1f6feb; }
+      .write { fill: #331a08; stroke: #bd561d; }
+      .card { fill: #151b23; stroke: #656c76; }
+      .line { stroke: #9198a1; }
+      .tip { fill: #9198a1; }
+      text { fill: #f0f6fc; }
+      .note { fill: #9198a1; }
+      .read-text { fill: #a5d6ff; }
+      .write-text { fill: #ffc680; }
+    }
+  </style>
+  <defs>
+    <marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="tip" d="M0 0 10 5 0 10z" />
+    </marker>
+  </defs>
+  <rect class="page" x="1" y="1" width="958" height="464" rx="12" />
+
+  <path class="line" stroke-dasharray="6 5" marker-end="url(#tip)" d="M800 84V44H140V120" />
+  <rect class="page" x="300" y="30" width="343" height="28" style="stroke: none" />
+  <text class="note" x="470" y="49" text-anchor="middle">No pull request: the reason, or a question</text>
+
+  <rect class="read" x="290" y="84" width="290" height="188" rx="10" />
+  <text class="read-text" x="310" y="111">Runner 1: token can only read</text>
+  <rect class="write" x="670" y="84" width="260" height="188" rx="10" />
+  <text class="write-text" x="690" y="111">Runner 2: token can write</text>
+
+  <rect class="card" x="30" y="124" width="220" height="128" rx="8" />
+  <text class="name" x="50" y="156">1. Issue</text>
+  <text x="50" y="186">A maintainer writes it,</text>
+  <text x="50" y="208">and starts the worker.</text>
+
+  <rect class="card" x="310" y="124" width="250" height="128" rx="8" />
+  <text class="name" x="330" y="156">2. Work</text>
+  <text x="330" y="186">An agent changes the code</text>
+  <text x="330" y="208">and its tests. Two other</text>
+  <text x="330" y="230">agents review the change.</text>
+
+  <rect class="card" x="690" y="124" width="220" height="128" rx="8" />
+  <text class="name" x="710" y="156">3. Publish</text>
+  <text x="710" y="186">A script checks the</text>
+  <text x="710" y="208">commits. No agent</text>
+  <text x="710" y="230">runs here.</text>
+
+  <path class="line" marker-end="url(#tip)" d="M250 188H306" />
+  <path class="line" marker-end="url(#tip)" d="M560 188H686" />
+  <text class="note" x="625" y="174" text-anchor="middle">commits</text>
+  <path class="line" marker-end="url(#tip)" d="M800 252V322" />
+
+  <rect class="card" x="690" y="326" width="220" height="108" rx="8" />
+  <text class="name" x="710" y="358">4. Pull request</text>
+  <text x="710" y="388">It closes the issue, and</text>
+  <text x="710" y="410">it links the run.</text>
+
+  <rect class="card" x="310" y="326" width="250" height="108" rx="8" />
+  <text class="name" x="330" y="358">5. Checks and reviews</text>
+  <text x="330" y="388">The project's own CI and</text>
+  <text x="330" y="410">reviewers read the change.</text>
+
+  <rect class="card" x="30" y="326" width="220" height="108" rx="8" />
+  <text class="name" x="50" y="358">6. Merge</text>
+  <text x="50" y="388">A person reads the pull</text>
+  <text x="50" y="410">request, and merges it.</text>
+
+  <path class="line" marker-end="url(#tip)" d="M690 380H564" />
+  <path class="line" marker-end="url(#tip)" d="M310 380H254" />
+</svg>
