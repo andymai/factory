@@ -3,8 +3,9 @@ name: Worker
 # A project calls this workflow from its own short workflow, which a person
 # starts with the number of an issue on the project's `factory/runner` branch.
 #
-# The agent runs in `work` with a token that can only read. Its commits leave the
-# job as a git bundle.
+# The agent runs in `work` with a token that can only read. `publish` gets the
+# token of the App on a fresh runner and takes the agent's commits as a git
+# bundle. So no file that the agent touched runs where a write token exists.
 
 on:
   workflow_call:
@@ -17,6 +18,12 @@ on:
       CLAUDE_CODE_OAUTH_TOKEN:
         description: The token of the Claude account that does the work.
         required: true
+      FACTORY_APP_PRIVATE_KEY:
+        description: The private key of the GitHub App in the project's config.
+        required: true
+      FACTORY_PR_TOKEN:
+        description: A fine-grained token of the person who becomes the author of the pull requests.
+        required: false
 
 permissions:
   contents: read
@@ -37,6 +44,11 @@ jobs:
       contents: read
       issues: read
     cache-mode: read
+    outputs:
+      accepted: ${{ steps.prepare.outputs.branch != '' }}
+      attempt: ${{ github.run_attempt }}
+      start_sha: ${{ steps.project.outputs.sha }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out the factory
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -219,6 +231,7 @@ jobs:
         env: *clean-environment
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
         if: always() && steps.collect.outputs.folder != ''
         env: *clean-environment
         with:
@@ -232,3 +245,72 @@ jobs:
         shell: *clean-shell
         run: exit 1
         env: *clean-environment
+
+  publish:
+    name: Publish
+    needs: work
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/factory/runner' &&
+      needs.work.outputs.accepted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    cache-mode: none
+    steps:
+      - name: Check out the factory
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: factory
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: factory/.nvmrc
+          package-manager-cache: false
+
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        # A run without an artifact still gets its comment on the issue. When the
+        # download itself fails, the job stops, and a person can run it again.
+        if: needs.work.outputs.artifact != ''
+        with:
+          name: factory-work
+          path: ${{ runner.temp }}/work
+
+      - name: Read the App from the config
+        id: app
+        run: |
+          id="$(jq --exit-status .app.id project/.github/factory/config.json)"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Get a token of the App
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ steps.app.outputs.id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Open the pull request or comment on the issue
+        run: node ../factory/src/main.ts publish
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          FACTORY_PR_TOKEN: ${{ secrets.FACTORY_PR_TOKEN }}
+          START_SHA: ${{ needs.work.outputs.start_sha }}
+          WORK_ATTEMPT: ${{ needs.work.outputs.attempt }}
+          WORK_FOLDER: ${{ runner.temp }}/work
+          WORK_RESULT: ${{ needs.work.result }}

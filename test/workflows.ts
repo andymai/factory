@@ -27,6 +27,7 @@ export interface Job {
 }
 
 export interface Workflow {
+  readonly env?: Readonly<Record<string, string>>;
   readonly permissions?: Permissions;
   readonly jobs: Readonly<Record<string, Job>>;
 }
