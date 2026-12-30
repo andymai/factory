@@ -34,7 +34,7 @@ You can change `template/.github/`, because it only has examples for other proje
 
 ## Before each commit
 
-1. Run `npm run format -- src test docs template README.md`. Without the paths, it stops at `.mcp.json`, a file that the sandbox makes.
+1. Run `npm run format -- docs prompts scripts src template test README.md package.json`. Without the paths, it stops at `.mcp.json`, a file that the sandbox makes.
 2. Run `npm run typecheck` and `npm run lint`.
 3. Run `npm test`. It runs all tests in a few seconds.
 
