@@ -1,0 +1,28 @@
+test/workflows.test.ts
+  s_d24a3fa45459cf::t_81d967a747cbb5 15,18,22-27
+  s_d24a3fa45459cf::t_fd314da43ce892 28
+.github/workflows/queue.yml
+  s_d24a3fa45459cf::t_99e657175bb418 3-4,8-9,15,27
+README.md
+  s_d24a3fa45459cf::t_99e657175bb418 124
+test/workflows.ts
+  s_d24a3fa45459cf::t_99e657175bb418 42
+docs/project-files.md
+  s_d24a3fa45459cf::t_99e657175bb418 44,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f3ff3b91f754aa94bc7de23f30a224a5be82443",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
