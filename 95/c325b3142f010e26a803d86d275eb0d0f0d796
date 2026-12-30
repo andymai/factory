@@ -1,0 +1,39 @@
+.github/factory/config.json
+  s_d24a3fa45459cf::t_f4dd682052d41e 1-12
+.github/actionlint.yaml
+  s_d24a3fa45459cf::t_f4dd682052d41e 9-11
+.github/workflows/factory.yml
+  s_d24a3fa45459cf::t_f4dd682052d41e 1-36
+test/template.test.ts
+  s_d24a3fa45459cf::t_f4dd682052d41e 6-16,33-35,37,39-43,45-71,74-75,90-91,96-98,101-102
+README.md
+  s_d24a3fa45459cf::t_f8f025084d2bcc 46,118-124
+docs/project-files.md
+  s_d24a3fa45459cf::t_2f94e1d9021b7c 5-9
+.github/factory/notes.md
+  s_d24a3fa45459cf::t_f4dd682052d41e 1-45
+docs/safety.md
+  s_d24a3fa45459cf::t_0232ec2cd566a9 37
+test/workflows.test.ts
+  s_d24a3fa45459cf::t_f4dd682052d41e 4-6,25-26
+docs/reusable-workflows.md
+  s_d24a3fa45459cf::t_b4fddbf210d115 3,9-12,15
+test/workflows.ts
+  s_d24a3fa45459cf::t_f4dd682052d41e 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "95c325b3142f010e26a803d86d275eb0d0f0d796",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
