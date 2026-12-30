@@ -1,0 +1,21 @@
+src/pull.ts
+  s_01efaecd3158e0::t_8de99bb8261c79 2,4-8,11-13,16-22
+src/pull.test.ts
+  s_01efaecd3158e0::t_8de99bb8261c79 12-13,16-17,23-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3f233cea58793d1b1d116f6f6411caba6c31e02f",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
