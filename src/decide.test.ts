@@ -20,7 +20,14 @@ const announced = (minutes: number, author = 'builder[bot]'): Comment => ({
   body: 'Fix round 1 of 2 starts. The check "Test" fails.',
   createdAt: new Date(minutesAgo(minutes)).toISOString(),
 });
-const aRun = (isActive: boolean): WorkerRun => ({ issue: 20, createdAt: minutesAgo(5), isActive });
+const aRun = (isActive: boolean): WorkerRun => ({
+  id: 50,
+  url: 'https://github.com/o/r/actions/runs/50',
+  issue: 20,
+  createdAt: minutesAgo(5),
+  isActive,
+  isFailed: false,
+});
 
 interface Scene {
   readonly pull?: Partial<OpenPull>;

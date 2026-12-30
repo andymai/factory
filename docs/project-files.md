@@ -50,7 +50,8 @@ The [gate](../src/gate.ts) decides what a pull request needs next, and [does it]
 
 - `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault. Only the rounds that the gate started count.
 - `reviewScore` is the lowest score of a review that needs no fix round. The gate reads the number after `Score:` in the last review of the newest commit that has one, from a maintainer, the App or one of the `reviewers`. When you leave it out, the gate does not look at the review.
-- It runs a check again after the first fault. GitHub sends no event for the end of this second run, so the next step can take an hour. The agent then gets the name of the check without its log.
+- A review service can also have a check that fails when it has findings, such as `Greptile Review`. Then put this check into `requiredChecks`. The gate cannot run it again, so its first fault starts a fix round.
+- It runs a job of GitHub Actions again after the first fault. GitHub sends no event for the end of this second run, so the next step can take an hour. The agent then gets the name of the check without its log.
 - It leaves a pull request alone that has the label `factory:handoff`, a hold label or an assignee. To give one back, remove the label. The rounds before it still count.
 
 ## Queue
@@ -86,7 +87,8 @@ jobs:
 - `limits.workers` is 1 when you leave it out. The queue starts no run when this many are active. A run that a person started counts too. A project at an older commit of the factory stops at this key.
 - It starts nothing while one of the `requiredChecks` fails on the newest commit of the default branch. It does not see a commit status, only a check.
 - An issue that the worker must not start on stays in the queue. When the queue has a place for a run and gets to this issue, its log gives the reason.
-- When a run ends without a result, its issue loses `factory:running` after 130 minutes. Until then, it keeps its place. To try again, give it `factory:queued`.
+- When a run that had a job ends without a result, its issue loses `factory:running` after 130 minutes. Until then, it keeps its place. To try again, give it `factory:queued`.
+- When GitHub refuses the workflow file, the run ends without a job. The next time that the queue looks, it writes a comment with the link of the run on the issue, and gives it `factory:failed`. When you already gave it `factory:queued` again, it stays in the queue instead. Such a run does not start the queue, so this can wait for the schedule. Then the queue goes on with the next issue. The queue does not report a run that a person started.
 - Keep the `run-name` of the template, because the queue reads the number of the issue from it.
 
 ## Notes

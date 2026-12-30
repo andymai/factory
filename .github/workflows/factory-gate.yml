@@ -1,0 +1,33 @@
+name: Factory gate
+
+# `workflow_run` starts on the default branch, and the gate runs no code of a pull request.
+on: # zizmor: ignore[dangerous-triggers]
+  schedule:
+    - cron: '17 * * * *'
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+
+# Two runs at the same time could start two fix rounds.
+concurrency:
+  group: factory-gate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    if: vars.FACTORY_ENABLED == 'true'
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: read
+    cache-mode: none
+    # A local path would run the code of the pull request after a review.
+    uses: andymai/factory/.github/workflows/gate.yml@main # zizmor: ignore[unpinned-uses]
+    secrets:
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

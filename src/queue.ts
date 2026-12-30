@@ -2,11 +2,18 @@ import type { ProjectConfig } from './config.ts';
 import { refuseFix } from './fix.ts';
 import type { GitHub, OpenPull, WorkerRun } from './github.ts';
 import { HANDOFF, LABELS, priorityOf, refuseWork, type IssueState } from './issue.ts';
+import { reportOutcome, type Report } from './outcome.ts';
 
 /** The time limits of both jobs in `worker.yml`. After it, a run without a result is over. */
 export const WORKER_MINUTES = 130;
 
 const HOUR = 60 * 60_000;
+
+/** After this time, GitHub shows a new run. */
+const LATE_RUN = 5 * 60_000;
+
+const REFUSED =
+  'GitHub refused the workflow file, so the run ended without a job. The page of the run shows the error.';
 
 /** An issue with the running label, and the time in milliseconds when it got it. */
 export interface RunningIssue {
@@ -17,6 +24,8 @@ export interface RunningIssue {
 export interface QueueState {
   readonly queued: readonly IssueState[];
   readonly running: readonly RunningIssue[];
+  /** Issues with the running label whose run ended without a job. */
+  readonly refused: readonly number[];
   /** The issue of each run that did not end, or null when its title names none. */
   readonly activeRuns: readonly (number | null)[];
   /** The number of runs in this UTC day. */
@@ -56,6 +65,46 @@ export function countToday(
   return runs.filter(({ createdAt }) => createdAt >= midnight).length + hidden.length;
 }
 
+/**
+ * The failed run of each issue that has one. The run of an issue is the first one after its label.
+ * GitHub can refuse a workflow file before it makes the title, so a run without a number counts too.
+ * It can also be the run of a person, so it counts only when the own run of the issue is not late.
+ */
+export function failedRuns(
+  running: readonly RunningIssue[],
+  runs: readonly WorkerRun[],
+  now: number
+): ReadonlyMap<number, WorkerRun> {
+  // The latest label comes first, so an older issue without a run does not take the run of another.
+  const left = runs.toSorted((a, b) => a.createdAt - b.createdAt);
+  const failed = new Map<number, WorkerRun>();
+  for (const { number, since } of running.toSorted((a, b) => b.since - a.since)) {
+    const firstOf = (issue: number | null, until: number): WorkerRun | undefined =>
+      left.find((run) => run.issue === issue && run.createdAt >= since && run.createdAt <= until);
+    const isLate = now - since > LATE_RUN;
+    const own = firstOf(number, Infinity) ?? (isLate ? firstOf(null, since + LATE_RUN) : undefined);
+    if (own === undefined) continue;
+    left.splice(left.indexOf(own), 1);
+    if (own.isFailed) failed.set(number, own);
+  }
+  return failed;
+}
+
+/** What the queue says about a refused run. An issue that a person put back stays in the queue. */
+export function reportRefusal(
+  labels: readonly string[],
+  runUrl: string,
+  { maintainers }: Pick<ProjectConfig, 'maintainers'>
+): Report {
+  const maintainer = maintainers[0] ?? '';
+  if (labels.includes(LABELS.queued)) {
+    const comment = `@${maintainer} ${REFUSED} This issue stays in the queue.\n\nRun log: ${runUrl}`;
+    return { label: LABELS.queued, comment };
+  }
+  const reason = `${REFUSED} Correct it before you try again.`;
+  return reportOutcome({ status: 'failed', reason }, maintainer, runUrl);
+}
+
 /** The pull requests of the factory that wait for longer than this, without the ones that a person has. */
 const waitingPulls = (
   pulls: readonly OpenPull[],
@@ -77,11 +126,12 @@ const byPriority = (a: IssueState, b: IssueState): number =>
 
 /** What the dispatcher does now. */
 export function planQueue(state: QueueState, config: ProjectConfig, now: number): Plan {
-  const { queued, running, activeRuns, runsToday, openPulls, failingChecks } = state;
+  const { queued, running, refused, activeRuns, runsToday, openPulls, failingChecks } = state;
   const { workers, runsPerDay } = config.limits;
-  const isOver = (since: number): boolean => now - since > WORKER_MINUTES * 60_000;
+  const isOver = ({ number, since }: RunningIssue): boolean =>
+    refused.includes(number) || now - since > WORKER_MINUTES * 60_000;
   const withoutRun = running.filter(({ number }) => !activeRuns.includes(number));
-  const release = withoutRun.filter(({ since }) => isOver(since)).map(({ number }) => number);
+  const release = withoutRun.filter(isOver).map(({ number }) => number);
 
   const failing = config.requiredChecks.filter((name) => failingChecks.includes(name));
   if (failing.length > 0) {
@@ -155,7 +205,7 @@ export function finishedIssue(
 export interface QueueServices {
   readonly github: Omit<
     GitHub,
-    'readIssue' | 'readPull' | 'startersOf' | 'readLog' | 'comment' | 'openPull' | 'editPull'
+    'readIssue' | 'readPull' | 'startersOf' | 'readLog' | 'openPull' | 'editPull'
   >;
   readonly note: (line: string) => void;
   readonly now: number;
@@ -170,14 +220,27 @@ export function dispatch(
   { github, note, now, finished }: QueueServices
 ): void {
   const queued = github.listIssues(LABELS.queued);
-  const running = github
-    .listIssues(LABELS.running)
-    .filter(({ number }) => number !== finished)
-    .map(({ number }) => ({ number, since: github.labeledAt(number, LABELS.running) }));
+  const labeled = github.listIssues(LABELS.running).filter(({ number }) => number !== finished);
+  const running = labeled.map(({ number }) => ({
+    number,
+    since: github.labeledAt(number, LABELS.running),
+  }));
   const runs = github.workerRuns();
+  const isRefused = ({ id }: WorkerRun): boolean => {
+    try {
+      return !github.hasJob(id);
+    } catch (error) {
+      note(`GitHub did not say if the run ${id} has a job: ${(error as Error).message}`);
+      return false;
+    }
+  };
+  const refused = new Map(
+    [...failedRuns(running, runs, now)].filter(([, failedRun]) => isRefused(failedRun))
+  );
   const state: QueueState = {
     queued,
     running,
+    refused: [...refused.keys()],
     activeRuns: runs
       .filter(({ issue, isActive }) => isActive && (issue === null || issue !== finished))
       .map(({ issue }) => issue),
@@ -187,9 +250,19 @@ export function dispatch(
   };
   const { release, start, notes } = planQueue(state, config, now);
   for (const line of notes) note(line);
-  for (const number of release) {
-    github.removeLabel(number, LABELS.running);
-    note(`The run of #${number} ended without a result.`);
+  for (const issue of labeled.filter(({ number }) => release.includes(number))) {
+    const { number, labels } = issue;
+    const refusedRun = refused.get(number);
+    if (refusedRun === undefined) {
+      github.removeLabel(number, LABELS.running);
+      note(`The run of #${number} ended without a result.`);
+      continue;
+    }
+    const { label, comment } = reportRefusal(labels, refusedRun.url, config);
+    // The label goes last. Until then, the next look at the queue finds the run again.
+    if (comment !== null) github.comment(number, comment);
+    github.setOutcome(issue, label);
+    note(`GitHub refused the workflow file for the run of #${number}: ${refusedRun.url}`);
   }
   for (const issue of start) {
     // Without the running label, no run starts. Until the run starts, the queued label stays, so

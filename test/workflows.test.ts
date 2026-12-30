@@ -35,6 +35,31 @@ describe('the queue', () => {
   });
 });
 
+describe('the gate', () => {
+  const { env, jobs } = readWorkflow('.github/workflows/gate.yml');
+  const steps = Object.values(jobs).flatMap((job) => job.steps ?? []);
+
+  it('checks out only the factory and the default branch, never a pull request', () => {
+    expect(env?.BASE).toBe('${{ github.event.repository.default_branch || github.ref_name }}');
+    const refs = steps
+      .filter(({ uses }) => uses?.startsWith('actions/checkout@'))
+      .map((step) => step.with?.ref);
+    const [factory, base] = ['${{ job.workflow_sha }}', '${{ env.BASE }}'];
+    expect(refs).toEqual([factory, base, factory, base]);
+  });
+
+  it('gives the key of the App to one step, and no secret to the job that decides', () => {
+    expect(JSON.stringify(jobs.decide)).not.toContain('secrets.');
+    const holders = steps.filter((step) => JSON.stringify(step).includes('secrets.'));
+    expect(holders.map(({ id }) => id)).toEqual(['token']);
+  });
+
+  it('does one run at a time in this repo, so two events do not start two fix rounds', () => {
+    const { concurrency } = readWorkflow('.github/workflows/factory-gate.yml');
+    expect(concurrency).toEqual({ group: 'factory-gate', 'cancel-in-progress': false });
+  });
+});
+
 describe.each(workflowFiles)('%s', (path) => {
   const { permissions, jobs } = readWorkflow(path);
   const ownJobs = Object.entries(jobs).filter(([, job]) => job.uses === undefined);

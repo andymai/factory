@@ -52,9 +52,10 @@ describe('the files of this repo as a project', () => {
     expect(notes).not.toBe('');
   });
 
-  it('name the checks that CI really has', () => {
+  it('name the checks that CI really has, and the one of the review', () => {
     const jobs = Object.values(readWorkflow('.github/workflows/ci.yml').jobs);
-    expect(readProject(ROOT).config.requiredChecks).toEqual(jobs.map((job) => job.name));
+    const checks = [...jobs.map((job) => job.name), 'Greptile Review'];
+    expect(readProject(ROOT).config.requiredChecks).toEqual(checks);
   });
 
   it('follow the main branch of the factory', () => {
