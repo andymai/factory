@@ -1,0 +1,21 @@
+src/patterns.ts
+  s_01efaecd3158e0::t_d00a0f7e83ace5 3-4,7-9,11-13,15,18-19,21,24,27-32
+src/patterns.test.ts
+  s_01efaecd3158e0::t_d00a0f7e83ace5 3,35-39,49,53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfcbd326b367dcd132f0944d575d92c7dc33c8fd",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
