@@ -3,7 +3,8 @@ name: Worker
 # A project calls this workflow from its own short workflow, which a person
 # starts with the number of an issue on the project's `factory/runner` branch.
 #
-# The agent runs in `work` with a token that can only read.
+# The agent runs in `work` with a token that can only read. Its commits leave the
+# job as a git bundle.
 
 on:
   workflow_call:
@@ -12,6 +13,10 @@ on:
         description: The number of the issue.
         required: true
         type: number
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        description: The token of the Claude account that does the work.
+        required: true
 
 permissions:
   contents: read
@@ -151,3 +156,79 @@ jobs:
           closed docker info
           closed systemctl --user show-environment
           closed bash -c ': </dev/tcp/127.0.0.1/22'
+
+      - name: Run the agent
+        id: agent
+        # The last step fails the job, after the work is safe in the artifact.
+        continue-on-error: true
+        uses: anthropics/claude-code-action@92108e372b32161ccd627db3f850fe4b36e58a10 # main of 2026-12-21
+        env:
+          CLAUDE_BRANCH: ${{ steps.prepare.outputs.branch }}
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          bot_id: ${{ steps.prepare.outputs.bot_id }}
+          bot_name: ${{ steps.prepare.outputs.bot_name }}
+          claude_args: ${{ steps.prepare.outputs.claude_args }}
+          prompt: ${{ steps.prepare.outputs.prompt }}
+
+      # From here on, no step holds a secret, because the agent could change the
+      # folder of an action. No script uses a shell, a program or a setting that
+      # the agent could change. `-p` also drops the functions of the environment.
+      - name: Report the session
+        if: always() && steps.agent.outcome != 'skipped'
+        continue-on-error: true
+        shell: &clean-shell /usr/bin/bash --noprofile --norc -p -eo pipefail {0}
+        run: |
+          /usr/bin/env -i GITHUB_STEP_SUMMARY="$GITHUB_STEP_SUMMARY" EXECUTION_FILE="$EXECUTION_FILE" \
+            /usr/lib/factory/node /usr/lib/factory/src/main.ts session
+        env: &clean-environment
+          BASH_ENV: ''
+          LD_AUDIT: ''
+          LD_LIBRARY_PATH: ''
+          LD_PRELOAD: ''
+          NODE_EXTRA_CA_CERTS: ''
+          NODE_TLS_REJECT_UNAUTHORIZED: ''
+          OPENSSL_CONF: ''
+          EXECUTION_FILE: ${{ steps.agent.outputs.execution_file }}
+          START_SHA: ${{ steps.project.outputs.sha }}
+
+      # The upload follows links, and a link of the agent could name a file with
+      # a secret. So the artifact comes from a new folder with real files only.
+      - name: Collect the work
+        id: collect
+        if: always() && steps.agent.outcome != 'skipped'
+        shell: *clean-shell
+        run: |
+          clean_git() {
+            /usr/bin/env -i PATH=/usr/bin:/bin HOME=/nonexistent GIT_CONFIG_NOSYSTEM=1 \
+              GIT_CONFIG_GLOBAL=/dev/null GIT_NO_LAZY_FETCH=1 /usr/bin/git "$@"
+          }
+          folder="$(/usr/bin/mktemp -d "$RUNNER_TEMP/factory-work.XXXXXX")"
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+          for name in result.json pr-body.md; do
+            if [ ! -L .factory ] && [ ! -L ".factory/$name" ] && [ -f ".factory/$name" ]; then
+              /usr/bin/cp --no-dereference ".factory/$name" "$folder/$name"
+            fi
+          done
+          commits="$(clean_git rev-list --count "$START_SHA..HEAD")"
+          if [ "$commits" -gt 0 ]; then
+            clean_git bundle create --quiet "$folder/work.bundle" "$START_SHA..HEAD"
+          fi
+        env: *clean-environment
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.collect.outputs.folder != ''
+        env: *clean-environment
+        with:
+          name: factory-work
+          path: ${{ steps.collect.outputs.folder }}
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Fail when the agent failed
+        if: steps.agent.outcome == 'failure'
+        shell: *clean-shell
+        run: exit 1
+        env: *clean-environment
