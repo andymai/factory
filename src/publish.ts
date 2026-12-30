@@ -90,11 +90,14 @@ function refuseCommits(
   commit: string,
   from: { readonly commit: string; readonly branch: string },
   pullText: readonly string[],
-  { start }: Run,
+  { start, base }: Run,
   config: ProjectConfig,
   git: Git
 ): string | null {
-  if (!git.isAncestor(start, 'HEAD') || !git.isAncestor(from.commit, commit)) {
+  if (!git.isAncestor(start, 'HEAD')) {
+    return `The history of \`${base}\` changed during the run, and the commit that the run began with is not in it.`;
+  }
+  if (!git.isAncestor(from.commit, commit)) {
     return `The commits do not start at the commit of \`${from.branch}\` that the run began with.`;
   }
   const text = [git.commitMessages(from.commit, commit), ...pullText].join('\n');
@@ -185,7 +188,11 @@ async function updatePull(
   if (heldIssue !== null) return refuse(`The issue #${issue.number} ${heldIssue}.`);
 
   const bundle = join(run.folder, 'work.bundle');
-  const commit = existsSync(bundle) ? git.fetchBundle(bundle) : pullHead;
+  if (!existsSync(bundle)) {
+    // The bundle also has the older commits of the pull request, so each good run has one.
+    return failed('The run did not save the commits of the agent. I pushed nothing.', answers);
+  }
+  const commit = git.fetchBundle(bundle);
   const hasCommits = commit !== pullHead;
   // Only what the agent changes, so the words of a person stay as they are.
   const title = chooseTitle(pull.title, agentTitle);

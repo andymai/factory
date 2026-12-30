@@ -144,6 +144,20 @@ describe('the work branch', () => {
     expect(git(cwd, 'rev-parse', 'factory/issue-5-1-1').trim()).toBe(start);
   });
 
+  it('gives the files of the pull request when the setup changed the same files', () => {
+    const cwd = aRepo(['a.ts']);
+    git(cwd, 'switch', '--quiet', '--create', 'pull');
+    commitFiles(cwd, { 'a.ts': 2, 'b.ts': 2 });
+    git(cwd, 'switch', '--quiet', 'main');
+    for (const file of ['a.ts', 'b.ts']) writeFileSync(join(cwd, file), 'setup\n');
+    const PATH = `${programs({ install: ':' })}:${process.env.PATH}`;
+    const PULL_HEAD = git(cwd, 'rev-parse', 'pull').trim();
+    const env = { PATH, HOME: aFolder(), BRANCH: 'factory/issue-5-1-1', PULL_HEAD };
+    expect(runScript(scriptOf(work, 'Start the work branch'), cwd, env).status).toBe(0);
+    expect(git(cwd, 'status', '--short')).toBe('');
+    expect(readFileSync(join(cwd, 'b.ts'), 'utf8')).toBe('b.ts\nb.ts\n');
+  });
+
   it('starts after the setup, so the setup runs only code of the default branch', () => {
     const names = stepsOf(work).map((step) => step.name);
     expect(names.indexOf('Set up the project')).toBeGreaterThan(-1);

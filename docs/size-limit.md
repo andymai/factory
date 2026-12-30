@@ -14,6 +14,6 @@
 
 Here, the lines include generated files. The size is not the only cause, because a large change is often also a difficult one. That factory got its limit [on December 28](https://github.com/andymai/gridfinity-layout-tool/pull/7006), so most of these changes had none.
 
-**How.** The agent gets the limit and the command that counts, so it can plan for a smaller change. The publish job counts again. When the change is too large, the work stays on a branch. A comment on the issue has the count, a link to the branch and the text of the agent. The prompt tells the agent to start that text with a proposal for smaller parts. In a fix round, the count covers the full pull request. When it is too large, the publish job pushes nothing, and a comment on the pull request has the count.
+**How.** The agent gets the limit and the command that counts, so it can plan for a smaller change. The publish job counts again. When the change is too large, the work stays on a branch. A comment on the issue has the count, a link to the branch and the text of the agent. The prompt tells the agent to start that text with a proposal for smaller parts. In a fix round, the count covers the full pull request. When new commits make it too large, the publish job does not push them, and a comment on the pull request has the count. A round without a new commit has no count.
 
 **What it costs.** A larger task needs more than one issue, and a person must decide which part comes first.

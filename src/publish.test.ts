@@ -35,7 +35,7 @@ interface FixScene {
   readonly details?: Partial<PullDetails>;
   readonly editFails?: boolean;
   /** What happens to the branch in the origin while the agent works. */
-  readonly meanwhile?: (origin: string, agent: string) => void;
+  readonly meanwhile?: (origin: string, agent: string, clean: string) => void;
 }
 
 function addCommit(origin: string, lines: number): void {
@@ -48,6 +48,9 @@ const dropCommit = (origin: string) =>
   void git(origin, 'branch', '--force', PULL_BRANCH, `${PULL_BRANCH}~1`);
 const pushOfAgent = (origin: string, agent: string) =>
   void git(origin, 'fetch', '--quiet', agent, `HEAD:${PULL_BRANCH}`);
+
+const rewriteMain = (_origin: string, _agent: string, clean: string) =>
+  void git(clean, 'commit', '--quiet', '--amend', '--message', 'test: other');
 
 const TOO_LARGE: Scene = { work: (cwd) => commitFiles(cwd, { 'src/a.ts': 400 }) };
 
@@ -82,7 +85,7 @@ async function run({
     git(agent, 'bundle', 'create', '--quiet', join(folder, 'work.bundle'), `${start}..HEAD`);
   }
   const commit = git(agent, 'rev-parse', 'HEAD').trim();
-  fix?.meanwhile?.(origin, agent);
+  fix?.meanwhile?.(origin, agent, clean);
 
   const real = openGit(clean);
   let pushes = 0;
@@ -350,6 +353,7 @@ describe('publish for a fix round', () => {
   it.each<[string, string, Scene]>([
     ['got a commit', 'the branch moved', { fix: { meanwhile: (origin) => addCommit(origin, 1) } }],
     ['lost a commit', 'the branch moved', { fix: { meanwhile: dropCommit } }],
+    ['has a new `main`', 'The history of `main` changed', { fix: { meanwhile: rewriteMain } }],
     ['is in a fork', 'not from a branch of the', { fix: { details: { isFork: true } } }],
     ['is of a person', 'not from a branch of the', { fix: { details: { branch: 'mine' } } }],
     ['has no known start', 'did not say at which commit', { fix: undefined }],
@@ -388,6 +392,13 @@ describe('publish for a fix round', () => {
     expect(comment).toContain('> It ends now.');
     const silent = await runFix({ files: { 'result.json': '{"status":"ready"}' } });
     expect(silent.comment).toContain('The agent gave no answer to the findings.');
+  });
+
+  it('does not say that the agent made no commit when the run lost its commits', async () => {
+    const { pushes, comment } = await runFix({ work: null });
+    expect(pushes).toBe(0);
+    expect(comment).toContain('@ann I stopped this fix round. The run did not save the commits');
+    expect(comment).toContain('> It ends now.');
   });
 
   it.each([
