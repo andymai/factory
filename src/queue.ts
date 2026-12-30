@@ -61,20 +61,23 @@ export interface QueueServices {
   >;
   readonly note: (line: string) => void;
   readonly now: number;
+  /** The issue whose run just gave it a result, or null. That run ends in a few seconds. */
+  readonly finished: number | null;
 }
 
 /** Starts the worker on the next issues of the queue. `base` is the default branch. */
 export function dispatch(
   base: string,
   config: ProjectConfig,
-  { github, note, now }: QueueServices
+  { github, note, now, finished }: QueueServices
 ): void {
   const state: QueueState = {
     queued: github.listIssues(LABELS.queued),
     running: github
       .listIssues(LABELS.running)
+      .filter(({ number }) => number !== finished)
       .map(({ number }) => ({ number, since: github.labeledAt(number, LABELS.running) })),
-    activeRuns: github.activeRuns(),
+    activeRuns: github.activeRuns().filter((issue) => issue === null || issue !== finished),
     failingChecks: github.failingChecks(base),
   };
   const { release, start, notes } = planQueue(state, config, now);

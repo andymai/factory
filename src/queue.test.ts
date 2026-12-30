@@ -93,7 +93,10 @@ describe('planQueue', () => {
 });
 
 /** Dispatches with one issue that lost its run, and logs each call that changes something. */
-function dispatchWith(github: Partial<QueueServices['github']> = {}) {
+function dispatchWith(
+  github: Partial<QueueServices['github']> = {},
+  finished: number | null = null
+) {
   const lost = anIssue({ number: 3, labels: ['factory:running'] });
   const calls: string[] = [];
   const run = () =>
@@ -112,11 +115,20 @@ function dispatchWith(github: Partial<QueueServices['github']> = {}) {
       },
       note: () => {},
       now: NOW,
+      finished,
     });
   return { run, calls };
 }
 const refuse = () => {
   throw new Error('GitHub refused.');
+};
+
+/** GitHub shows the run of issue 4 and its label for some seconds after the result. */
+const ENDING: Partial<QueueServices['github']> = {
+  activeRuns: () => [4],
+  listIssues: (label) =>
+    label === 'factory:queued' ? queued(5) : [anIssue({ number: 4, labels: [label] })],
+  labeledAt: () => NOW,
 };
 
 describe('dispatch', () => {
@@ -129,6 +141,18 @@ describe('dispatch', () => {
       'start #5',
       '#5 has only factory:running, not factory:queued',
     ]);
+  });
+
+  it('does not count the run that just gave its issue a result', () => {
+    const during = dispatchWith(ENDING);
+    during.run();
+    expect(during.calls).not.toContain('start #5');
+    const after = dispatchWith(ENDING, 4);
+    after.run();
+    expect(after.calls).toContain('start #5');
+    const other = dispatchWith({ ...ENDING, activeRuns: () => [4, null] }, 4);
+    other.run();
+    expect(other.calls).not.toContain('start #5');
   });
 
   it('keeps an issue in the queue when its run does not start', () => {

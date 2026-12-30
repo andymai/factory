@@ -53,7 +53,12 @@ const github = () =>
 /** Each command runs in a checkout of the project's default branch. */
 const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
   dispatch: () =>
-    dispatch(env('BASE'), readProject('.').config, { github: github(), note, now: Date.now() }),
+    dispatch(env('BASE'), readProject('.').config, {
+      github: github(),
+      note,
+      now: Date.now(),
+      finished: process.env.FINISHED ? Number(process.env.FINISHED) : null,
+    }),
   prepare: () => {
     const api = github();
     const task = api.readIssue(issueNumber());
