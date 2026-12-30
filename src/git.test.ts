@@ -74,6 +74,23 @@ describe('openGit', () => {
     expect(() => merge('work', 'other', author)).toThrow('git failed with status 1.');
   });
 
+  it('does not carry work to the new place of a file or folder that the other commit moved', () => {
+    const cwd = aRepo(['readme.md']);
+    commitFiles(cwd, { 'src/a.ts': 9 });
+    git(cwd, 'switch', '--quiet', '--create', 'adds');
+    commitFiles(cwd, { 'src/b.ts': 1 });
+    git(cwd, 'switch', '--quiet', '--create', 'edits', 'main');
+    commitFiles(cwd, { 'src/a.ts': 10 });
+    git(cwd, 'switch', '--quiet', 'main');
+    git(cwd, 'mv', 'src', '.github');
+    commitFiles(cwd, {});
+    const { merge } = openGit(cwd);
+    const author = { name: 'a', email: 'a' };
+    const added = git(cwd, 'diff', '--name-only', 'main', merge('adds', 'main', author));
+    expect(added).toBe('src/b.ts\n');
+    expect(() => merge('edits', 'main', author)).toThrow('git failed with status 1.');
+  });
+
   it('pushes the last commit, also when a tag has the name of the branch', () => {
     const origin = aRepo(['a.ts']);
     const [work, clean] = [join(aFolder(), 'work'), join(aFolder(), 'clean')];

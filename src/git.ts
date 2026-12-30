@@ -44,7 +44,10 @@ export function openGit(cwd: string): Git {
     },
     commitMessages: (from, to) => output(['log', '--format=%B', `${from}..${to}`]),
     merge: (commit, other, { name, email }) => {
-      const tree = output(['merge-tree', '--write-tree', '--no-messages', commit, other]).trim();
+      // With renames, git could carry an edit to a refused path that no commit of the agent names.
+      const plain = ['-c', 'merge.renames=false', '-c', 'merge.directoryRenames=false'];
+      const both = ['merge-tree', '--write-tree', '--no-messages', commit, other];
+      const tree = output([...plain, ...both]).trim();
       const identity = ['-c', `user.name=${name}`, '-c', `user.email=${email}`];
       const parents = ['-p', commit, '-p', other];
       const message = 'chore: merge the default branch';
