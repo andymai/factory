@@ -20,6 +20,36 @@ const COMMENTS = [
 ];
 const PULL = { title: 'fix: a', body: 'Text', head: 'factory/issue-5-1', base: 'main' };
 
+/** What GitHub answers to the requests of the queue, by a part of the path. */
+const ANSWERS = {
+  'issues?state=all&labels=factory%3Aqueued&': [
+    ISSUE,
+    { ...ISSUE, number: 6, user: null, pull_request: {} },
+  ],
+  'issues/5/events?': [
+    { event: 'labeled', label: { name: 'factory:running' }, created_at: '2026-01-01T00:00:00Z' },
+    { event: 'labeled', label: { name: 'factory:running' }, created_at: '2026-01-02T00:00:00Z' },
+    { event: 'unlabeled', label: { name: 'factory:running' }, created_at: '2026-01-03T00:00:00Z' },
+    { event: 'labeled', label: { name: 'bug' }, created_at: '2026-01-04T00:00:00Z' },
+  ],
+  'issues/5 --jq .updated_at': { updated_at: '2026-01-05T00:00:00Z' },
+  'factory.yml/runs?branch=factory/runner&': {
+    workflow_runs: [
+      { status: 'queued', display_title: 'Factory worker #12' },
+      { status: 'in_progress', display_title: 'Another title' },
+      { status: 'completed', display_title: 'Factory worker #3' },
+    ],
+  },
+  'commits/main/check-runs?': {
+    check_runs: [
+      { name: 'Test', conclusion: 'failure' },
+      { name: 'Slow', conclusion: 'timed_out' },
+      { name: 'Build', conclusion: 'success' },
+      { name: 'Lint', conclusion: null },
+    ],
+  },
+};
+
 /** Puts a stand-in for `gh` in front, which logs each call with its token. */
 function withGh(
   personalToken: string | null = null,
@@ -33,12 +63,18 @@ function withGh(
   const log = join(folder, 'log');
   writeFileSync(join(folder, 'issue'), JSON.stringify(ISSUE));
   writeFileSync(join(folder, 'comments'), JSON.stringify(COMMENTS));
+  for (const [index, answer] of Object.values(ANSWERS).entries()) {
+    writeFileSync(join(folder, `answer-${index}`), JSON.stringify(answer));
+  }
   const script = `#!/bin/bash
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
   github_pat_old* | *DELETE*failed | *title=bad*) exit 1 ;;
   *state=open*) echo ${open} ;;
   *comments?per_page*) jq -r "\${@: -1}" '${folder}/comments' ;;
+${Object.keys(ANSWERS)
+  .map((path, index) => `  *'${path}'*) jq -r "\${@: -1}" '${folder}/answer-${index}' ;;`)
+  .join('\n')}
   *pulls*) echo 9 ;;
   *"api repos/o/r/issues/5") cat '${folder}/issue' ;;
 esac
@@ -79,10 +115,11 @@ describe('readIssue', () => {
 describe('setOutcome', () => {
   it('adds the new label before it removes the old ones, and keeps the other labels', () => {
     const { github, calls } = withGh();
-    const labels = ['bug', 'factory:failed', 'factory:blocked'];
+    const labels = ['bug', 'factory:failed', 'factory:blocked', 'factory:running'];
     github.setOutcome({ number: 5, labels }, 'factory:pr-open');
     expect(calls()).toEqual([
       'app api repos/o/r/issues/5/labels -f labels[]=factory:pr-open',
+      'app api -X DELETE repos/o/r/issues/5/labels/factory%3Arunning',
       'app api -X DELETE repos/o/r/issues/5/labels/factory%3Ablocked',
       'app api -X DELETE repos/o/r/issues/5/labels/factory%3Afailed',
     ]);
@@ -92,6 +129,38 @@ describe('setOutcome', () => {
     const { github, notes } = withGh();
     github.setOutcome({ number: 5, labels: ['factory:failed'] }, 'factory:pr-open');
     expect(notes).toEqual(['GitHub did not remove the label factory:failed.']);
+  });
+});
+
+describe('the requests of the queue', () => {
+  it('read the issues with a label, without the words of their authors', () => {
+    const state = { isOpen: true, labels: ['bug'], assignees: ['ben'] };
+    expect(withGh().github.listIssues('factory:queued')).toEqual([
+      { ...state, number: 5, author: 'ann', isPullRequest: false },
+      { ...state, number: 6, author: '', isPullRequest: true },
+    ]);
+  });
+
+  it('read when an issue got its label the last time', () => {
+    const { github } = withGh();
+    expect(github.labeledAt(5, 'factory:running')).toBe(Date.parse('2026-01-02'));
+    expect(github.labeledAt(5, 'factory:queued')).toBe(Date.parse('2026-01-05'));
+  });
+
+  it('read the issues of the runs that did not end', () => {
+    expect(withGh().github.activeRuns()).toEqual([12, null]);
+  });
+
+  it('read the checks that fail on a branch', () => {
+    expect(withGh().github.failingChecks('main')).toEqual(['Test', 'Slow']);
+  });
+
+  it('start the worker on its own branch', () => {
+    const { github, calls } = withGh();
+    github.startWorker(5);
+    expect(calls()).toEqual([
+      'app api repos/o/r/actions/workflows/factory.yml/dispatches -f ref=factory/runner -f inputs[issue]=5',
+    ]);
   });
 });
 

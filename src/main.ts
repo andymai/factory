@@ -7,6 +7,7 @@ import { openGit } from './git.ts';
 import { openGitHub } from './github.ts';
 import { prepare } from './prepare.ts';
 import { publish } from './publish.ts';
+import { dispatch } from './queue.ts';
 import { describeSession } from './session.ts';
 
 function env(name: string): string {
@@ -51,6 +52,8 @@ const github = () =>
 
 /** Each command runs in a checkout of the project's default branch. */
 const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
+  dispatch: () =>
+    dispatch(env('BASE'), readProject('.').config, { github: github(), note, now: Date.now() }),
   prepare: () => {
     const { files, outputs } = prepare(github().readIssue(issueNumber()), readProject('.'), {
       template: readFileSync(join(import.meta.dirname, '../prompts/worker.md'), 'utf8'),

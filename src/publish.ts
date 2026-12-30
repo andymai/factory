@@ -24,7 +24,7 @@ export interface Run {
 }
 
 export interface Services {
-  readonly github: GitHub;
+  readonly github: Pick<GitHub, 'readIssue' | 'setOutcome' | 'comment' | 'openPull'>;
   readonly git: Git;
   readonly note: (line: string) => void;
   readonly wait: (ms: number) => Promise<void>;
