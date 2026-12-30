@@ -1,0 +1,33 @@
+README.md
+  s_01efaecd3158e0::t_13bb5c0fa8bd49 5-7,10-137
+docs/flow.svg
+  s_01efaecd3158e0::t_80883822bbd0f9 1-84
+docs/project-files.md
+  s_01efaecd3158e0::t_f1bcae3cfe063d 1-64
+docs/reusable-workflows.md
+  s_01efaecd3158e0::t_a4895d83e4d247 1-13
+docs/runner-branch.md
+  s_01efaecd3158e0::t_4a647d105de240 1-11
+docs/safety.md
+  s_01efaecd3158e0::t_43b1cd71e44ae0 1-40
+docs/size-limit.md
+  s_01efaecd3158e0::t_50e17b2b185e71 1-19
+docs/two-jobs.md
+  s_01efaecd3158e0::t_68d33f965f5cc1 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c3ba4b8e2af2531051d3953658069bca57d35bf0",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "unknown"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
