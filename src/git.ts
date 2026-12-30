@@ -3,11 +3,11 @@ import { run } from './command.ts';
 /** The git commands of the publish step, in a clean checkout of the project. */
 export interface Git {
   /**
-   * Brings in the agent's branch and gives its commit. The agent can write the
-   * bundle, and a tag in it can have the name of the branch. Every later step
-   * uses the commit, so all of them see the same work.
+   * Brings in the last commit of the agent, which is the HEAD of the bundle.
+   * Every later step uses this commit and no name from the agent's checkout, so
+   * all of them see the same work.
    */
-  readonly fetchBundle: (file: string, branch: string) => string;
+  readonly fetchBundle: (file: string) => string;
   readonly isAncestor: (older: string, newer: string) => boolean;
   /**
    * Each path that a commit after `from` changes, also when a later commit
@@ -23,8 +23,8 @@ export function openGit(cwd: string): Git {
   const output = (args: readonly string[]): string => run('git', args, { cwd });
   return {
     output,
-    fetchBundle: (file, branch) => {
-      output(['fetch', '--quiet', '--no-tags', file, `refs/heads/${branch}`]);
+    fetchBundle: (file) => {
+      output(['fetch', '--quiet', '--no-tags', file, 'HEAD']);
       return output(['rev-parse', '--verify', 'FETCH_HEAD^{commit}']).trim();
     },
     isAncestor: (older, newer) =>
