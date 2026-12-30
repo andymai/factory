@@ -1,0 +1,107 @@
+.npmrc
+  s_01efaecd3158e0::t_86034ea0df07dd 1-4
+package.json
+  s_01efaecd3158e0::t_86034ea0df07dd 1-26
+.oxlintrc.json
+  s_01efaecd3158e0::t_88005587dcfb66 1-17
+.oxfmtrc.json
+  s_01efaecd3158e0::t_88005587dcfb66 1-8
+.gitignore
+  s_01efaecd3158e0::t_86034ea0df07dd 1
+README.md
+  s_01efaecd3158e0::t_88005587dcfb66 1-7
+.nvmrc
+  s_01efaecd3158e0::t_86034ea0df07dd 1
+test/workflows.test.ts
+  s_01efaecd3158e0::t_88005587dcfb66 1,3-11,17-28
+  s_01efaecd3158e0::t_fa1577f2ad72eb 2,12-16,29-43
+  s_01efaecd3158e0::t_7391a21a74ca88 44
+test/workflows.ts
+  s_01efaecd3158e0::t_88005587dcfb66 1-6,9-22,24-28,30-35
+  s_01efaecd3158e0::t_fa1577f2ad72eb 7-8,23,29,36-41
+tsconfig.json
+  s_01efaecd3158e0::t_88005587dcfb66 1-20
+.github/workflows/ci.yml
+  s_01efaecd3158e0::t_88005587dcfb66 1-53
+.github/pull_request_template.md
+  s_01efaecd3158e0::t_f8ebcb7ec6dec9 1-5
+package-lock.json
+  s_01efaecd3158e0::t_90959cdf352b94 1-2431
+src/patterns.test.ts
+  s_01efaecd3158e0::t_b7bc0c75f97dc5 1-2,4-34,40-48,50-52,54,55-57
+  s_01efaecd3158e0::t_d00a0f7e83ace5 3,35-39,49,53
+src/patterns.ts
+  s_01efaecd3158e0::t_f8a6a6a645aa31 1-2,5-6,10,14,16-17,20,22-23,25-26
+  s_01efaecd3158e0::t_d00a0f7e83ace5 3-4,7-9,11-13,15,18-19,21,24,27-32
+test/repo.ts
+  s_01efaecd3158e0::t_0aa085b42d66ea 1-45
+src/config.ts
+  s_01efaecd3158e0::t_f2869c2a92c2cf 1-2,4-11,14-49,14-40,46-49,53-79,53-59,61-79,80-84,80-84,88,88,90-105,90-105,109-110,112-120,129,132,134-145,146-151,153-159,161-174
+  s_01efaecd3158e0::t_d606b9317fab86 12-13,50-52,106-108,111,121-128,130-131
+  s_01efaecd3158e0::t_a5fbf06a96f733 133,152,160
+  s_01efaecd3158e0::t_2f6f780fa29525 3,85-87,89
+test/neutral.test.ts
+  s_01efaecd3158e0::t_64922fd69f0ff0 1-24
+src/config.test.ts
+  s_01efaecd3158e0::t_dce1f8ca35ec97 1-47,50,52-67,52-62,64-67,71-95
+  s_01efaecd3158e0::t_d606b9317fab86 48-49,51,68-70
+src/issue.ts
+  s_01efaecd3158e0::t_7a98590ab8c06a 1-59
+src/brief.ts
+  s_01efaecd3158e0::t_891eedc0b74346 1-5,7-8,12-25
+  s_01efaecd3158e0::t_651d5e87884ec6 6,9-11
+test/fixtures.ts
+  s_01efaecd3158e0::t_f13c17d1aa2785 1-23
+src/brief.test.ts
+  s_01efaecd3158e0::t_0cf4be68a917e4 1-32,39-42
+  s_01efaecd3158e0::t_a0160782be775c 33-38
+src/issue.test.ts
+  s_01efaecd3158e0::t_2fa0debc6496a9 1-40
+src/size.test.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 2-19,20-22,36-53
+  s_01efaecd3158e0::t_90f8c0ff3bcd27 1,23-34
+  s_01efaecd3158e0::t_36198a3848e3a1 35
+src/refusal.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-2,5-7,13-15,27-28,30-34,37-41
+  s_01efaecd3158e0::t_84cd8a8b9edacc 3-4,10-12,17-26,29,35-36,42
+  s_01efaecd3158e0::t_90f8c0ff3bcd27 8-9,16
+src/size.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-16,1,3-7,16,21,23-36
+  s_01efaecd3158e0::t_90f8c0ff3bcd27 17-20,22
+src/refusal.test.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-29,32-52
+  s_01efaecd3158e0::t_90f8c0ff3bcd27 30-31
+src/session.test.ts
+  s_01efaecd3158e0::t_212a4abbca550d 1-53
+src/outcome.ts
+  s_01efaecd3158e0::t_7e763009ffdcd6 1,3-15,17-50
+  s_01efaecd3158e0::t_2f6f780fa29525 2,16
+src/session.ts
+  s_01efaecd3158e0::t_2f6f780fa29525 1-38
+src/pull.ts
+  s_01efaecd3158e0::t_2f6f780fa29525 1-25
+src/json.ts
+  s_01efaecd3158e0::t_7e763009ffdcd6 1-5
+  s_01efaecd3158e0::t_2f6f780fa29525 6-14
+src/outcome.test.ts
+  s_01efaecd3158e0::t_212a4abbca550d 1-49,51-52
+  s_01efaecd3158e0::t_27a6266f69c285 50
+src/pull.test.ts
+  s_01efaecd3158e0::t_212a4abbca550d 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "013ea8877d1acf4c40ed71bab3c32cb3d21ad021",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
