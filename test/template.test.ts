@@ -55,7 +55,11 @@ describe('the files that a project copies', () => {
     const call = called.on?.workflow_call;
     expect(caller.with).toEqual(passed('inputs', call?.inputs ?? {}));
     expect(caller.secrets).toEqual(passed('secrets', call?.secrets ?? {}));
-    expect(template.on?.workflow_dispatch?.inputs.issue?.type).toBe(call?.inputs.issue?.type);
+  });
+
+  it('call a worker that takes the number of a manual start, which GitHub gives as text', () => {
+    expect(template.on?.workflow_dispatch?.inputs.issue?.type).toBe('number');
+    expect(called.on?.workflow_call?.inputs.issue?.type).toBe('string');
   });
 
   it('run one worker at a time for an issue', () => {
