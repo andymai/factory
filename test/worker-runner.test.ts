@@ -155,11 +155,18 @@ describe('the isolation of the agent', () => {
   });
 });
 
-/** Runs the step with stand-ins, of which only the command `open` still works. */
-function closeWays(open: string) {
-  const answer = `[ "$*" = '${open}' ]`;
+interface Ways {
+  /** The start of the only command that still works. */
+  readonly open?: string;
+  /** The unit that gives `status` when a command stops it, also together with others. */
+  readonly unit?: string;
+  readonly status?: number;
+}
+
+function closeWays({ open = 'nothing', unit = 'none', status = 0 }: Ways) {
+  const answer = `case "$*" in '${open}'*) exit 0 ;; esac; exit 1`;
   const PATH = `${programs({
-    sudo: `case $1 in -n) ${answer} ;; tee) cat >/dev/null ;; esac`,
+    sudo: `case "$*" in 'systemctl stop '*'${unit}'*) exit ${status} ;; -n*) ${answer} ;; tee*) cat >/dev/null ;; esac`,
     docker: answer,
     systemctl: answer,
     bash: answer,
@@ -169,13 +176,24 @@ function closeWays(open: string) {
 
 describe('the ways out of the isolation', () => {
   it('lets the run go on when each way is closed', () => {
-    expect(closeWays('').status).toBe(0);
+    expect(closeWays({}).status).toBe(0);
   });
 
-  it.each(['-n true', 'info', '--user show-environment', '-c : </dev/tcp/127.0.0.1/22'])(
+  it.each(['docker.socket', 'sshd-unix-local.socket'])(
+    'lets the run go on when the image does not have %s',
+    (unit) => {
+      expect(closeWays({ unit, status: 5 }).status).toBe(0);
+    }
+  );
+
+  it.each(['docker.socket', 'sshd-vsock.socket'])('stops the run when %s does not stop', (unit) => {
+    expect(closeWays({ unit, status: 1 }).status).toBe(1);
+  });
+
+  it.each(['-n true', 'info', '--user', 'is-active --quiet docker', '-c : </dev/tcp/127.0.0.1/22'])(
     'stops the run when a program still answers "%s"',
     (open) => {
-      const { status, stdout } = closeWays(open);
+      const { status, stdout } = closeWays({ open });
       expect(status).toBe(1);
       expect(stdout).toContain('this command works: ');
       expect(stdout).toContain(open);
