@@ -5,8 +5,8 @@ import { refuseFix } from './fix.ts';
 import type { Git } from './git.ts';
 import type { GitHub, NewPull, PullEdit } from './github.ts';
 import { isTrusted, issueOfBranch, refuseTask, refuseWork, type Issue } from './issue.ts';
-import { parseResult, reportOutcome } from './outcome.ts';
-import type { AgentResult, Outcome, Ready } from './outcome.ts';
+import { parseResult, reportOutcome, type Outcome, type Ready } from './outcome.ts';
+import type { AgentResult } from './outcome.ts';
 import { chooseTitle, composeBody } from './pull.ts';
 import { refuseChange } from './refusal.ts';
 import { addedLines, isTooLarge, sizeArgs } from './size.ts';
@@ -42,7 +42,11 @@ const PUSH_ATTEMPTS = 3;
 const OPEN_ATTEMPTS = 3;
 const KEPT = 'For 7 days, the commits are in the `factory-work` artifact of the run.';
 
-const failed = (reason: string): Outcome => ({ status: 'failed', reason });
+const failed = (reason: string, agentText: string | null = null): Outcome => ({
+  status: 'failed',
+  reason,
+  agentText,
+});
 
 function read(run: Run, file: string): string | null {
   const path = join(run.folder, file);
@@ -157,8 +161,6 @@ async function openPull(
   };
 }
 
-const refuse = (reason: string): Outcome => failed(`${reason} I pushed nothing. ${KEPT}`);
-
 /** Puts the commits of a fix round on the branch of its pull request. */
 async function updatePull(
   pull: Issue,
@@ -167,8 +169,10 @@ async function updatePull(
   config: ProjectConfig,
   services: Services
 ): Promise<Outcome> {
-  const { git, github } = services;
+  const { git, github, note } = services;
   const { pullHead } = run;
+  const refuse = (reason: string): Outcome =>
+    failed(`${reason} I pushed nothing. ${KEPT}`, answers);
   if (pullHead === null) {
     return refuse('The work job did not say at which commit of the pull request it began.');
   }
@@ -183,7 +187,6 @@ async function updatePull(
   const bundle = join(run.folder, 'work.bundle');
   const commit = existsSync(bundle) ? git.fetchBundle(bundle) : pullHead;
   const hasCommits = commit !== pullHead;
-
   // Only what the agent changes, so the words of a person stay as they are.
   const title = chooseTitle(pull.title, agentTitle);
   const agentBody = read(run, 'pr-body.md')?.trim();
@@ -200,11 +203,18 @@ async function updatePull(
   if (refused !== null) return refuse(refused);
 
   if (hasCommits) await push(commit, branch, services, pullHead);
-  if (texts.length > 0) github.editPull(pull.number, edit);
-  const pushed = hasCommits
+  let done = hasCommits
     ? `I pushed [\`${commit.slice(0, 7)}\`](${run.repoUrl}/commit/${commit}) to this pull request.`
     : 'I pushed nothing, because the agent made no commit.';
-  const done = texts.length > 0 ? `${pushed} I corrected its title or its text.` : pushed;
+  if (texts.length > 0) {
+    try {
+      github.editPull(pull.number, edit);
+      done += ' I corrected its title or its text.';
+    } catch (error) {
+      note(`The factory did not edit the pull request: ${(error as Error).message}`);
+      done += ' GitHub did not take its new title or text.';
+    }
+  }
   return { status: 'fixed', done, answers };
 }
 
@@ -229,14 +239,11 @@ async function settle(
     const state = issue.isPullRequest
       ? 'the factory could not finish. A push fails when the branch moved while the agent worked. When the push worked, the commits are on the branch of this pull request.'
       : `the factory could not open the pull request. When the push worked, the work is on the branch \`${run.branch}\`.`;
-    return failed(`The work was ready, but ${state} ${KEPT}`);
+    return failed(`The work was ready, but ${state} ${KEPT}`, result.answers);
   }
 }
 
-/**
- * Turns the files of the work job into a pull request, or into a comment on the
- * issue. A fix round changes the pull request that is open, and comments there.
- */
+/** Turns the files of the work job into a pull request, a fix of an open one, or a comment. */
 export async function publish(run: Run, config: ProjectConfig, services: Services): Promise<void> {
   const { github, note } = services;
   const issue = github.readIssue(run.issue);

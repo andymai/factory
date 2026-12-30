@@ -27,19 +27,20 @@ interface Scene {
   readonly tokenFault?: string;
   /** How many times the token does not work. */
   readonly faults?: number;
-  /** What is different in a fix round. Its pull request adds 300 lines. */
-  readonly fix?: {
-    readonly details?: Partial<PullDetails>;
-    readonly hasHead?: boolean;
-    /** What happens to the branch in the origin while the agent works. */
-    readonly meanwhile?: (origin: string, agent: string) => void;
-  };
+  readonly fix?: FixScene | undefined;
 }
 
-/** Adds a commit to the branch of the pull request. */
-function addCommit(origin: string, files: Readonly<Record<string, number>>): void {
+/** What is different in a fix round. Its pull request adds 300 lines. */
+interface FixScene {
+  readonly details?: Partial<PullDetails>;
+  readonly editFails?: boolean;
+  /** What happens to the branch in the origin while the agent works. */
+  readonly meanwhile?: (origin: string, agent: string) => void;
+}
+
+function addCommit(origin: string, lines: number): void {
   git(origin, 'switch', '--quiet', PULL_BRANCH);
-  commitFiles(origin, files);
+  commitFiles(origin, { 'src/old.ts': lines });
   git(origin, 'switch', '--quiet', 'main');
 }
 
@@ -64,7 +65,7 @@ async function run({
   const origin = aRepo(['readme.md', '.github/ci.yml']);
   if (fix) {
     git(origin, 'branch', PULL_BRANCH);
-    addCommit(origin, { 'src/old.ts': 300 });
+    addCommit(origin, 300);
     commitFiles(origin, { '.github/ci.yml': 2, 'src/new.ts': 200 });
   }
   const tip = () => git(origin, 'rev-parse', fix ? PULL_BRANCH : 'main').trim();
@@ -108,7 +109,7 @@ async function run({
       folder,
       branch: BRANCH,
       start,
-      pullHead: fix && fix.hasHead !== false ? head : null,
+      pullHead: fix ? head : null,
       base: 'main',
       workResult: 'failure',
       url: 'https://run',
@@ -133,7 +134,10 @@ async function run({
           failedChecks: [],
           ...fix?.details,
         }),
-        editPull: (_pull, edit) => void edits.push(edit),
+        editPull: (_pull, edit) => {
+          if (fix?.editFails) throw new Error('gh failed with status 1.');
+          edits.push(edit);
+        },
       },
       git: flaky,
       note: (line) => void notes.push(line),
@@ -343,18 +347,12 @@ describe('publish for a fix round', () => {
     expect(comment).toContain('I pushed [');
   });
 
-  const NOT_OURS = 'is not from a branch of the factory';
-
   it.each<[string, string, Scene]>([
-    [
-      'got a commit from a person',
-      'the branch moved',
-      { fix: { meanwhile: (origin) => addCommit(origin, { 'src/person.ts': 1 }) } },
-    ],
+    ['got a commit', 'the branch moved', { fix: { meanwhile: (origin) => addCommit(origin, 1) } }],
     ['lost a commit', 'the branch moved', { fix: { meanwhile: dropCommit } }],
-    ['is in a fork', NOT_OURS, { fix: { details: { isFork: true } } }],
-    ['is of a person', NOT_OURS, { fix: { details: { branch: 'mine' } } }],
-    ['has no known start', 'did not say at which commit', { fix: { hasHead: false } }],
+    ['is in a fork', 'not from a branch of the', { fix: { details: { isFork: true } } }],
+    ['is of a person', 'not from a branch of the', { fix: { details: { branch: 'mine' } } }],
+    ['has no known start', 'did not say at which commit', { fix: undefined }],
     ['has a pull request on hold', 'needs-design', { issue: { labels: ['needs-design'] } }],
     ['has an issue on hold', 'needs-design', { later: { labels: ['needs-design'] } }],
     [
@@ -371,12 +369,7 @@ describe('publish for a fix round', () => {
     [
       'loses a commit of the pull request',
       `do not start at the commit of \`${PULL_BRANCH}\``,
-      {
-        work: (cwd) => {
-          git(cwd, 'reset', '--quiet', '--hard', 'HEAD~1');
-          commitFiles(cwd, { 'src/a.ts': 1 });
-        },
-      },
+      { work: (cwd) => void git(cwd, 'commit', '--quiet', '--amend', '--message', 'test: b') },
     ],
   ])('does not push the work when the branch %s', async (_name, reason, scene) => {
     const { commit, tip, edits, labels, comment } = await runFix(scene);
@@ -385,6 +378,7 @@ describe('publish for a fix round', () => {
     expect(comment).toContain('@ann I stopped this fix round.');
     expect(comment).toContain(reason);
     expect(comment).toContain('`factory-work` artifact');
+    expect(comment).toContain('> It ends now.');
   });
 
   it('pushes nothing and gives the answers when the agent makes no commit', async () => {
@@ -392,6 +386,8 @@ describe('publish for a fix round', () => {
     expect(pushes).toBe(0);
     expect(comment).toContain('I pushed nothing, because the agent made no commit. The agent');
     expect(comment).toContain('> It ends now.');
+    const silent = await runFix({ files: { 'result.json': '{"status":"ready"}' } });
+    expect(silent.comment).toContain('The agent gave no answer to the findings.');
   });
 
   it.each([
@@ -404,14 +400,18 @@ describe('publish for a fix round', () => {
     expect(comment).toContain('start the worker on this pull request again');
   });
 
-  it.each<[string, Scene]>([
-    ['with a commit', {}],
-    ['without a commit', { work: () => {} }],
-  ])('corrects the title and the text of the pull request %s', async (_name, scene) => {
+  it('corrects the title and the text of the pull request, also without a commit', async () => {
     const files = { ...result({ title: 'fix(api): a' }), 'pr-body.md': 'Only a.\n' };
-    const { edits, comment } = await runFix({ ...scene, files });
+    const { edits, comment } = await runFix({ files, work: () => {} });
     const line = 'Closes #5. The factory worker wrote this text in [this run](https://run).';
     expect(edits).toEqual([{ title: 'fix(api): a', body: `${line}\n\nOnly a.\n` }]);
     expect(comment).toContain('I corrected its title or its text.');
+  });
+
+  it('names the commit and the answers when GitHub does not take the new title', async () => {
+    const files = result({ title: 'fix(api): a' });
+    const { commit, comment } = await runFix({ files, fix: { editFails: true } });
+    expect(comment).toContain(`/commit/${commit}) to this pull request. GitHub did not take`);
+    expect(comment).toContain('> It ends now.');
   });
 });

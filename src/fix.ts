@@ -123,8 +123,8 @@ const FIX_RULES = `## Rules of a fix round
 
 The pull request is open. Where these rules and the prompt disagree, follow these rules.
 
-- Your branch starts at the last commit of the pull request. Add new commits, and do not change the old ones.
-- Give an answer to each finding below: each review comment, each failed check, and each other comment that asks for something. Write all of them as one Markdown text to \`.factory/result.json\`: \`{"status": "ready", "answers": "**src/a.ts, line 12**\\n\\n..."}\`. Each one starts with the name of its finding, and says what you changed.
+- Your branch starts at the last commit of the pull request. Add new commits, and do not change the old ones. The size limit counts the full pull request. When you cannot stay below it, report blocked with a proposal for parts, because the factory keeps no branch for you.
+- Give an answer to each finding below: each review comment, each failed check, and each other comment that asks for something. Write all of them as one Markdown text to \`.factory/result.json\`: \`{"status": "ready", "answers": "**src/a.ts, line 12**\\n\\n..."}\`. Each one starts with the name of its finding, and says what you changed. The line that starts with "Review before this PR" goes at the end of this text.
 - When a finding is wrong, change no code for it. Its answer gives the test or the result that shows this.
 - When no finding needs a change of the code, make no commit, and report ready with the answers.
 - Write \`.factory/pr-body.md\` only when the text of the pull request is wrong or is not complete after your change. Then write the full new text, because it replaces the old one. Leave out the sentences about the issue that it closes and about the run, because the factory adds them. Give a \`"title"\` only when the title is wrong.`;
