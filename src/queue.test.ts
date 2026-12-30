@@ -8,6 +8,7 @@ import {
   failedRuns,
   finishedIssue,
   planQueue,
+  reportRefusal,
   WORKER_MINUTES,
   type QueueServices,
   type QueueState,
@@ -211,29 +212,55 @@ describe('countToday', () => {
 });
 
 const found = (running: RunningIssue[], runs: WorkerRun[]) =>
-  [...failedRuns(running, runs)].map(([issue, { id }]) => [issue, id]);
+  [...failedRuns(running, runs, NOW)].map(([issue, { id }]) => [issue, id]);
 
 describe('failedRuns', () => {
   it('finds the failed run that began after the issue got its label', () => {
-    expect(found([labeled(3, 5)], [aFailedRun(3, 4)])).toEqual([[3, 50]]);
-    expect(found([labeled(3, 5)], [aFailedRun(3, 6), aFailedRun(4, 4)])).toEqual([]);
-    expect(found([labeled(3, 5)], [aRun(3)])).toEqual([]);
+    expect(found([labeled(3, 2)], [aFailedRun(3, 1)])).toEqual([[3, 50]]);
+    expect(found([labeled(3, 9)], [aFailedRun(3, 10), aFailedRun(4, 8)])).toEqual([]);
+    expect(found([labeled(3, 9)], [aRun(3)])).toEqual([]);
   });
 
   it('finds a run whose title names no issue, for one issue only', () => {
-    const runs = [aFailedRun(null, 2, 52), aFailedRun(null, 4, 51)];
-    expect(found([labeled(4, 3), labeled(3, 5)], runs)).toEqual([
+    const runs = [aFailedRun(null, 6, 52), aFailedRun(null, 8, 51)];
+    expect(found([labeled(4, 7), labeled(3, 9)], runs)).toEqual([
       [3, 51],
       [4, 52],
     ]);
-    expect(found([labeled(3, 5), labeled(4, 5)], [aFailedRun(null, 4)])).toEqual([[3, 50]]);
+    expect(found([labeled(3, 9), labeled(4, 9)], [aFailedRun(null, 8)])).toEqual([[3, 50]]);
   });
 
   it('does not take a run without a number when the issue has its own run', () => {
-    expect(found([labeled(3, 5)], [aFailedRun(null, 4), aRun(3)])).toEqual([]);
+    expect(found([labeled(3, 9)], [aFailedRun(null, 8), aRun(3)])).toEqual([]);
     // The first run without a number is the one of the issue, and a later one is not.
-    const own = aRun(null, true, labeled(3, 4).since);
-    expect(found([labeled(3, 5)], [aFailedRun(null, 2), own])).toEqual([]);
+    const own = aRun(null, true, labeled(3, 8).since);
+    expect(found([labeled(3, 9)], [aFailedRun(null, 6), own])).toEqual([]);
+  });
+
+  it('waits 5 minutes before it takes a run without a number, because GitHub can be late', () => {
+    expect(found([labeled(3, 5)], [aFailedRun(null, 4)])).toEqual([]);
+    expect(found([labeled(3, 6)], [aFailedRun(null, 4)])).toEqual([[3, 50]]);
+  });
+});
+
+describe('reportRefusal', () => {
+  const url = 'https://github.com/o/r/actions/runs/50';
+
+  it('gives the reason and the link, and says how to try again', () => {
+    const { label, comment } = reportRefusal(['factory:running'], url, config);
+    expect(label).toBe('factory:failed');
+    expect(comment).toMatch(/^@ann .*GitHub refused the workflow file/);
+    expect(comment).toContain(`Run log: ${url}`);
+    expect(comment).toContain('To try again');
+  });
+
+  it('leaves an issue in the queue that a person put back', () => {
+    const labels = ['factory:queued', 'factory:running'];
+    const { label, comment } = reportRefusal(labels, url, config);
+    expect(label).toBe('factory:queued');
+    expect(comment).toMatch(/^@ann GitHub refused the workflow file.*stays in the queue/);
+    expect(comment).toContain(`Run log: ${url}`);
+    expect(comment).not.toContain('try again');
   });
 });
 
@@ -342,10 +369,16 @@ describe('dispatch', () => {
   it('writes a comment with the link when GitHub refused the workflow file', () => {
     const { run, calls } = dispatchWith(REFUSED);
     run();
-    expect(calls[0]).toBe('#3 has only factory:failed, not factory:running');
-    expect(calls[1]).toMatch(/^comment on #3: @ann .*GitHub refused the workflow file/);
-    expect(calls[1]).toContain('Run log: https://github.com/o/r/actions/runs/50');
+    expect(calls[0]).toMatch(/^comment on #3: @ann .*GitHub refused the workflow file/);
+    expect(calls[0]).toContain('Run log: https://github.com/o/r/actions/runs/50');
+    expect(calls[1]).toBe('#3 has only factory:failed, not factory:running');
     expect(calls).toContain('start #5');
+  });
+
+  it('keeps the label when GitHub does not take the comment, so the next look tries again', () => {
+    const { run, calls } = dispatchWith({ ...REFUSED, comment: refuse });
+    expect(run).toThrow('GitHub refused.');
+    expect(calls).toEqual([]);
   });
 
   it('writes no comment when the failed run has a job', () => {
@@ -359,8 +392,8 @@ describe('dispatch', () => {
     const { run, calls } = dispatchWith({ ...REFUSED, listIssues: () => [again] });
     run();
     expect(calls).toEqual([
-      '#3 loses factory:running',
       expect.stringContaining('comment on #3'),
+      expect.stringContaining('#3 has only factory:queued'),
       '#3 gets factory:running',
       'start #3',
       expect.stringContaining('#3 has only factory:running'),

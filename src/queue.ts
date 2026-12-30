@@ -2,15 +2,18 @@ import type { ProjectConfig } from './config.ts';
 import { refuseFix } from './fix.ts';
 import type { GitHub, OpenPull, WorkerRun } from './github.ts';
 import { LABELS, priorityOf, refuseWork, type IssueState } from './issue.ts';
-import { reportOutcome } from './outcome.ts';
+import { reportOutcome, type Report } from './outcome.ts';
 
 /** The time limits of both jobs in `worker.yml`. After it, a run without a result is over. */
 export const WORKER_MINUTES = 130;
 
 const HOUR = 60 * 60_000;
 
+/** After this time, GitHub shows a new run. */
+const LATE_RUN = 5 * 60_000;
+
 const REFUSED =
-  'GitHub refused the workflow file, so the run ended without a job. The page of the run shows the error. Correct it before you try again.';
+  'GitHub refused the workflow file, so the run ended without a job. The page of the run shows the error.';
 
 /** An issue with the running label, and the time in milliseconds when it got it. */
 export interface RunningIssue {
@@ -65,22 +68,39 @@ export function countToday(
 /**
  * The failed run of each issue that has one. The run of an issue is the first one after its label.
  * GitHub can refuse a workflow file before it makes the title, so a run without a number counts too.
+ * It can also be the run of a person, so it counts only when the own run of the issue is not late.
  */
 export function failedRuns(
   running: readonly RunningIssue[],
-  runs: readonly WorkerRun[]
+  runs: readonly WorkerRun[],
+  now: number
 ): ReadonlyMap<number, WorkerRun> {
   const left = runs.toSorted((a, b) => a.createdAt - b.createdAt);
   const failed = new Map<number, WorkerRun>();
   for (const { number, since } of running.toSorted((a, b) => a.since - b.since)) {
     const firstOf = (issue: number | null): WorkerRun | undefined =>
       left.find((run) => run.issue === issue && run.createdAt >= since);
-    const own = firstOf(number) ?? firstOf(null);
+    const own = firstOf(number) ?? (now - since > LATE_RUN ? firstOf(null) : undefined);
     if (own === undefined) continue;
     left.splice(left.indexOf(own), 1);
     if (own.isFailed) failed.set(number, own);
   }
   return failed;
+}
+
+/** What the queue says about a refused run. An issue that a person put back stays in the queue. */
+export function reportRefusal(
+  labels: readonly string[],
+  runUrl: string,
+  { maintainers }: Pick<ProjectConfig, 'maintainers'>
+): Report {
+  const maintainer = maintainers[0] ?? '';
+  if (labels.includes(LABELS.queued)) {
+    const comment = `@${maintainer} ${REFUSED} This issue stays in the queue.\n\nRun log: ${runUrl}`;
+    return { label: LABELS.queued, comment };
+  }
+  const reason = `${REFUSED} Correct it before you try again.`;
+  return reportOutcome({ status: 'failed', reason }, maintainer, runUrl);
 }
 
 /** The pull requests of the factory that wait for longer than this, without the ones that a person has. */
@@ -204,7 +224,7 @@ export function dispatch(
   }));
   const runs = github.workerRuns();
   const refused = new Map(
-    [...failedRuns(running, runs)].filter(([, { id }]) => !github.hasJob(id))
+    [...failedRuns(running, runs, now)].filter(([, { id }]) => !github.hasJob(id))
   );
   const state: QueueState = {
     queued,
@@ -227,12 +247,10 @@ export function dispatch(
       note(`The run of #${number} ended without a result.`);
       continue;
     }
-    const outcome = { status: 'failed', reason: REFUSED } as const;
-    const { label, comment } = reportOutcome(outcome, config.maintainers[0] ?? '', refusedRun.url);
-    // A person can put the issue back in the queue before this comment, and it must stay there.
-    if (labels.includes(LABELS.queued)) github.removeLabel(number, LABELS.running);
-    else github.setOutcome(issue, label);
+    const { label, comment } = reportRefusal(labels, refusedRun.url, config);
+    // The label goes last. Until then, the next look at the queue finds the run again.
     if (comment !== null) github.comment(number, comment);
+    github.setOutcome(issue, label);
     note(`GitHub refused the workflow file for the run of #${number}: ${refusedRun.url}`);
   }
   for (const issue of start) {
