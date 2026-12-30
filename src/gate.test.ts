@@ -76,6 +76,28 @@ describe('nextStep', () => {
     expect(step({ checks, failingOnBase, reviewScore: 3 })).toEqual(FIX_REVIEW);
   });
 
+  it('does not wait for a check that did not start when another one fails', () => {
+    expect(step({ checks: [failedOnce] })).toEqual({ step: 'rerun', checks: ['Test'] });
+    expect(step({ checks: [failedTwice] })).toEqual(FIX_TEST);
+    expect(step({ checks: [failedTwice], failingOnBase: ['Test'] })).toMatchObject({
+      step: 'person',
+    });
+  });
+
+  it('names two checks with the same name one time', () => {
+    const once = { checks: [build, failedOnce, failedOnce] };
+    expect(step(once)).toEqual({ step: 'rerun', checks: ['Test'] });
+    expect(step({ checks: [build, failedTwice, failedTwice] })).toEqual(FIX_TEST);
+  });
+
+  it('gives a person all faults, also the ones of the default branch', () => {
+    const checks = [build, failedTwice];
+    expect(step({ checks, failingOnBase: ['Test'], reviewScore: 3, fixRounds: 2 })).toEqual({
+      step: 'person',
+      reasons: [...FIX_REVIEW.reasons, 'The check "Test" also fails on the default branch.'],
+    });
+  });
+
   it('starts a fix round for a review below the limit', () => {
     expect(step({ reviewScore: 3 })).toEqual(FIX_REVIEW);
   });
