@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { canWrite, readWorkflow, workflowFiles } from './workflows.ts';
 
+/** The only call that follows a branch. docs/reusable-workflows.md gives the reason. */
+const OWN_WORKER = 'andymai/factory/.github/workflows/worker.yml@main';
+
 describe.each(workflowFiles)('%s', (path) => {
   const { permissions, jobs } = readWorkflow(path);
   const ownJobs = Object.entries(jobs).filter(([, job]) => job.uses === undefined);
@@ -19,7 +22,8 @@ describe.each(workflowFiles)('%s', (path) => {
       ...(job.uses === undefined ? [] : [job.uses]),
       ...(job.steps ?? []).flatMap((step) => step.uses ?? []),
     ]);
-    expect(actions.filter((uses) => !/^[\w./-]+@[0-9a-f]{40}$/.test(uses))).toEqual([]);
+    const others = actions.filter((uses) => uses !== OWN_WORKER);
+    expect(others.filter((uses) => !/^[\w./-]+@[0-9a-f]{40}$/.test(uses))).toEqual([]);
   });
 
   it('gives each job a time limit', () => {

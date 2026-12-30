@@ -1,0 +1,12 @@
+{
+  "maintainers": ["andymai"],
+  "app": { "id": 6139412, "login": "daiku-kun[bot]", "userId": 367112255 },
+  "node": "26",
+  "setup": ["npm ci"],
+  "commands": ["npm run", "npm test"],
+  "requiredChecks": ["Types, lint, format, tests", "Workflow files"],
+  "generatedPaths": ["package-lock.json"],
+  "refusedPaths": [".npmrc", "agents/", "prompts/worker.md", "src/patterns.ts", "src/refusal.ts"],
+  "holdLabels": ["question"],
+  "limits": { "addedLines": 400, "turns": 400 }
+}

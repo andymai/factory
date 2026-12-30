@@ -43,7 +43,7 @@ You need a project with CI on its pull requests, a Claude subscription, and admi
 5. Turn the factory on: `gh variable set FACTORY_ENABLED --body true`.
 6. Start the worker on an issue: `gh workflow run factory.yml --ref factory/runner -f issue=<number>`.
 
-To stop the factory, set `FACTORY_ENABLED` to `false`. To get a later version, change the commit in your `factory.yml`, and do step 4 again.
+To stop the factory, set `FACTORY_ENABLED` to `false`. To get a later version, change the commit in your `factory.yml`, and do step 4 again. If you can merge to the factory yourself, your project can [follow `main`](docs/reusable-workflows.md) instead.
 
 ## A real example
 
@@ -115,13 +115,13 @@ By design, Factory does not:
 
 ## Status
 
-| Part                                                          | State                                                                                                                                                                                                                             |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Worker: from an issue to a pull request                       | Ready, but no agent ran in it yet. With a script in place of the agent, both jobs ran on GitHub's runners up to the last request, which opens the pull request. The first project is [brepjs](https://github.com/andymai/brepjs). |
-| Queue: a label on an issue starts the worker                  | Next: [issue 4](https://github.com/andymai/factory/issues/4) and [issue 8](https://github.com/andymai/factory/issues/8)                                                                                                           |
-| Fix rounds: the agent corrects what a review or a check finds | After the queue: [issue 9](https://github.com/andymai/factory/issues/9) and [issue 10](https://github.com/andymai/factory/issues/10)                                                                                              |
-| Gate: it decides what each pull request needs next            | After the fix rounds: [issue 11](https://github.com/andymai/factory/issues/11) and [issue 12](https://github.com/andymai/factory/issues/12)                                                                                       |
-| Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                                    |
+| Part                                                          | State                                                                                                                                                                                                            |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker: from an issue to a pull request                       | Ready. The first project is [brepjs](https://github.com/andymai/brepjs), where it opened its [first pull request](https://github.com/andymai/brepjs/pull/3072) on December 30, 2026. This repo is a project too. |
+| Queue: a label on an issue starts the worker                  | Next: [issue 4](https://github.com/andymai/factory/issues/4) and [issue 8](https://github.com/andymai/factory/issues/8)                                                                                          |
+| Fix rounds: the agent corrects what a review or a check finds | After the queue: [issue 9](https://github.com/andymai/factory/issues/9) and [issue 10](https://github.com/andymai/factory/issues/10)                                                                             |
+| Gate: it decides what each pull request needs next            | After the fix rounds: [issue 11](https://github.com/andymai/factory/issues/11) and [issue 12](https://github.com/andymai/factory/issues/12)                                                                      |
+| Merge: the factory merges when each check is green            | After the gate                                                                                                                                                                                                   |
 
 ## Contributing
 
