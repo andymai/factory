@@ -25,6 +25,8 @@ interface Scene {
   readonly work?: ((cwd: string) => void) | null;
   /** Files with a number of lines each, which `main` gets while the agent works. */
   readonly onMain?: Readonly<Record<string, number>>;
+  /** Runs the job two times. `main` gets one more commit between them. */
+  readonly again?: boolean;
   readonly failedPushes?: number;
   /** Why the token of the person does not work, in a project that needs a person as the author. */
   readonly tokenFault?: string;
@@ -64,6 +66,7 @@ async function run({
   files = READY,
   work = (cwd) => commitFiles(cwd, { 'src/a.ts': 3 }),
   onMain,
+  again = false,
   failedPushes = 0,
   tokenFault,
   faults = Infinity,
@@ -114,7 +117,7 @@ async function run({
   const comments: string[] = [];
   const notes: string[] = [];
   const edits: PullEdit[] = [];
-  await publish(
+  const job: Parameters<typeof publish> = [
     {
       issue: 5,
       folder,
@@ -153,8 +156,14 @@ async function run({
       git: flaky,
       note: (line) => void notes.push(line),
       wait: (ms) => Promise.resolve(void waits.push(ms)),
-    }
-  );
+    },
+  ];
+  await publish(...job);
+  if (again) {
+    commitFiles(origin, { [WORKFLOW]: 9 });
+    git(clean, 'pull', '--quiet');
+    await publish(...job);
+  }
   const isPushed = git(origin, 'branch', '--list', BRANCH) !== '';
   const comment = comments.join('\n');
   const seen = { pulls, labels, comment, notes, waits, edits };
@@ -308,6 +317,15 @@ describe('publish', () => {
   it('pushes the commits as they are when only other files changed on it', async () => {
     const { pushed, commit } = await run({ onMain: { 'src/new.ts': 5 } });
     expect(pushed).toBe(commit);
+  });
+
+  it('uses the merge that is on the branch when a person runs the job again', async () => {
+    const { pushes, labels, linesOf } = await run({ onMain: { [WORKFLOW]: 2 }, again: true });
+    expect({ pushes, labels }).toEqual({
+      pushes: 2,
+      labels: ['factory:pr-open', 'factory:pr-open'],
+    });
+    expect(linesOf(WORKFLOW)).toBe(2);
   });
 
   it('gives the reason when the work does not merge with the new workflow files', async () => {

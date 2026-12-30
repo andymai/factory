@@ -118,10 +118,14 @@ function refuseSize(commit: string, run: Run, config: ProjectConfig, git: Git): 
  */
 function withNewWorkflows(
   commit: string,
-  { start }: Run,
+  { start, branch }: Run,
   { app }: ProjectConfig,
   { git, note }: Services
 ): string | null {
+  // A new merge would be a different commit, so GitHub would refuse it after an earlier attempt.
+  const ref = `refs/remotes/origin/${branch}`;
+  const pushed = git.output(['for-each-ref', '--format=%(objectname)', ref]).trim();
+  if (pushed !== '' && git.isAncestor(commit, pushed)) return pushed;
   const changed = git.output(['diff', '--name-only', start, 'HEAD', '--', '.github/workflows']);
   if (changed === '') return commit;
   const email = `${app.userId}+${app.login}@users.noreply.github.com`;
