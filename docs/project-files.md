@@ -41,7 +41,7 @@ The [gate](../src/gate.ts) decides what a pull request needs next. Nothing calls
 
 ## Queue
 
-The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks every 15 minutes, and also when an issue gets the label. The template does not have it. To use it, add this workflow and the label `factory:queued`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
+The [queue](../src/queue.ts) starts the worker on the oldest issue with the label `factory:queued`. It looks when an issue gets this label, and when a run gives its issue a result. A schedule starts it too, but GitHub can be hours late with it. The template does not have it. To use it, add this workflow and the label `factory:queued`. Call the queue and the worker at the same commit, because an older worker does not take away `factory:running`.
 
 ```yaml
 name: Factory queue

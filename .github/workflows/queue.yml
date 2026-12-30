@@ -2,6 +2,10 @@ name: Queue
 
 # Starts the worker on the oldest issue with the label factory:queued. No agent
 # and no code of the project runs here, because the token can start workflows.
+#
+# At the end of each run, the App gives the issue its result as a label, and this
+# starts the next run. GitHub can start a schedule hours late, and it sends no
+# event for the end of a run that GITHUB_TOKEN started.
 
 on:
   schedule:
@@ -18,7 +22,11 @@ jobs:
     name: Dispatch
     if: >-
       vars.FACTORY_ENABLED == 'true' &&
-      (github.event_name == 'schedule' || github.event.label.name == 'factory:queued')
+      (github.event_name == 'schedule' ||
+      github.event.label.name == 'factory:queued' ||
+      github.event.label.name == 'factory:pr-open' ||
+      github.event.label.name == 'factory:blocked' ||
+      github.event.label.name == 'factory:failed')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Two dispatchers at the same time could start too many runs.
@@ -59,3 +67,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Both events run on the default branch.
           BASE: ${{ github.ref_name }}
+          ISSUE: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}

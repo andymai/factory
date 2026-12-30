@@ -3,6 +3,7 @@ import { aConfig, anIssue } from '../test/fixtures.ts';
 import { readWorkflow } from '../test/workflows.ts';
 import {
   dispatch,
+  finishedIssue,
   planQueue,
   WORKER_MINUTES,
   type QueueServices,
@@ -93,7 +94,10 @@ describe('planQueue', () => {
 });
 
 /** Dispatches with one issue that lost its run, and logs each call that changes something. */
-function dispatchWith(github: Partial<QueueServices['github']> = {}) {
+function dispatchWith(
+  github: Partial<QueueServices['github']> = {},
+  finished: number | null = null
+) {
   const lost = anIssue({ number: 3, labels: ['factory:running'] });
   const calls: string[] = [];
   const run = () =>
@@ -112,11 +116,38 @@ function dispatchWith(github: Partial<QueueServices['github']> = {}) {
       },
       note: () => {},
       now: NOW,
+      finished,
     });
   return { run, calls };
 }
 const refuse = () => {
   throw new Error('GitHub refused.');
+};
+
+describe('finishedIssue', () => {
+  const event = { issue: '4', label: 'factory:pr-open', sender: 'builder[bot]', attempt: '1' };
+
+  it('is the issue that got its result from the App', () => {
+    expect(finishedIssue(event, config)).toBe(4);
+  });
+
+  it.each([
+    ['a person sets the label by hand', { sender: 'ann' }],
+    ['a person runs the queue again with an old label', { attempt: '2' }],
+    ['the issue only waits', { label: 'factory:queued' }],
+    ['the run starts', { label: 'factory:running' }],
+    ['the schedule starts the queue', { issue: '', label: '' }],
+  ])('is nothing when %s', (_name, change) => {
+    expect(finishedIssue({ ...event, ...change }, config)).toBeNull();
+  });
+});
+
+/** GitHub shows the run of issue 4 and its label for some seconds after the result. */
+const ENDING: Partial<QueueServices['github']> = {
+  activeRuns: () => [4],
+  listIssues: (label) =>
+    label === 'factory:queued' ? queued(5) : [anIssue({ number: 4, labels: [label] })],
+  labeledAt: () => NOW,
 };
 
 describe('dispatch', () => {
@@ -129,6 +160,18 @@ describe('dispatch', () => {
       'start #5',
       '#5 has only factory:running, not factory:queued',
     ]);
+  });
+
+  it('does not count the run that just gave its issue a result', () => {
+    const during = dispatchWith(ENDING);
+    during.run();
+    expect(during.calls).not.toContain('start #5');
+    const after = dispatchWith(ENDING, 4);
+    after.run();
+    expect(after.calls).toContain('start #5');
+    const other = dispatchWith({ ...ENDING, activeRuns: () => [4, null] }, 4);
+    other.run();
+    expect(other.calls).not.toContain('start #5');
   });
 
   it('keeps an issue in the queue when its run does not start', () => {

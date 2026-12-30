@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LABELS } from '../src/issue.ts';
 import { canWrite, readWorkflow, workflowFiles } from './workflows.ts';
 
 /** The only call that follows a branch. docs/reusable-workflows.md gives the reason. */
@@ -9,6 +10,16 @@ const QUEUE = '.github/workflows/queue.yml';
 const QUEUE_RIGHTS = {
   dispatch: { actions: 'write', checks: 'read', contents: 'read', issues: 'write' },
 };
+
+describe('the queue', () => {
+  const { jobs } = readWorkflow(QUEUE);
+
+  it('starts when an issue gets the first label, and when a run gave its issue a result', () => {
+    const found = jobs.dispatch?.if?.match(/factory:[\w-]+/g) ?? [];
+    const expected = Object.values(LABELS).filter((label) => label !== LABELS.running);
+    expect(found.toSorted()).toEqual(expected.toSorted());
+  });
+});
 
 describe.each(workflowFiles)('%s', (path) => {
   const { permissions, jobs } = readWorkflow(path);

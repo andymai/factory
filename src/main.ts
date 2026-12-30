@@ -8,7 +8,7 @@ import { openGitHub } from './github.ts';
 import { branchName } from './issue.ts';
 import { prepare, prepareFix } from './prepare.ts';
 import { publish } from './publish.ts';
-import { dispatch } from './queue.ts';
+import { dispatch, finishedIssue } from './queue.ts';
 import { describeSession } from './session.ts';
 
 function env(name: string): string {
@@ -52,8 +52,13 @@ const github = () =>
 
 /** Each command runs in a checkout of the project's default branch. */
 const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
-  dispatch: () =>
-    dispatch(env('BASE'), readProject('.').config, { github: github(), note, now: Date.now() }),
+  dispatch: () => {
+    const { config } = readProject('.');
+    const { ISSUE: issue = '', LABEL: label = '', SENDER: sender = '' } = process.env;
+    const attempt = env('GITHUB_RUN_ATTEMPT');
+    const finished = finishedIssue({ issue, label, sender, attempt }, config);
+    dispatch(env('BASE'), config, { github: github(), note, now: Date.now(), finished });
+  },
   prepare: () => {
     const api = github();
     const task = api.readIssue(issueNumber());
