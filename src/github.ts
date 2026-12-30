@@ -47,7 +47,7 @@ export interface GitHub {
   readonly labeledAt: (issue: number, label: string) => number;
   /** The newest 100 runs of the worker. */
   readonly workerRuns: () => readonly WorkerRun[];
-  /** All open pull requests, also the ones of other people. Empty when GitHub does not give them. */
+  /** All open pull requests, also of other people. Empty when a private repo does not give them. */
   readonly openPulls: () => readonly OpenPull[];
   /** Names of the checks that fail on the newest commit of the branch. */
   readonly failingChecks: (branch: string) => readonly string[];
@@ -286,8 +286,9 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
             openedAt: Date.parse(pull.created_at),
           };
         });
-      } catch {
+      } catch (error) {
         // On a private repo, the token of the queue cannot read them, and there are no fix rounds.
+        if (api([`repos/${repo}`, '--jq', '.private']).trim() !== 'true') throw error;
         note('GitHub did not give the open pull requests, so none of them stops new work.');
         return [];
       }

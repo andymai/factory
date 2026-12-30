@@ -267,8 +267,14 @@ describe('the requests of the queue', () => {
     expect(second).toMatchObject({ number: 6, author: '', isFork: true });
   });
 
-  it('go on with a note when the token cannot read the pull requests', () => {
-    const { github, notes } = withGh(null, '', { id: 1 }, '*pulls?per_page*');
+  it('stop when GitHub does not give the pull requests of a public repo', () => {
+    const { github } = withGh(null, '', { id: 1 }, '*pulls?per_page*');
+    expect(() => github.openPulls()).toThrow('gh failed');
+  });
+
+  it('go on with a note when the token cannot read the pull requests of a private repo', () => {
+    const refused = `*pulls?per_page*) exit 1 ;; *'repos/o/r --jq .private') echo true ;; none`;
+    const { github, notes } = withGh(null, '', { id: 1 }, refused);
     expect(github.openPulls()).toEqual([]);
     expect(notes).toEqual([
       'GitHub did not give the open pull requests, so none of them stops new work.',

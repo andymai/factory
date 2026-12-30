@@ -42,7 +42,7 @@ export function countToday(
 ): number {
   const midnight = new Date(now).setUTCHours(0, 0, 0, 0);
   const isShown = ({ number, since }: RunningIssue): boolean =>
-    runs.some(({ issue, createdAt }) => issue === number && createdAt >= since);
+    runs.some(({ issue, createdAt }) => (issue ?? number) === number && createdAt >= since);
   const hidden = running.filter((issue) => issue.since >= midnight && !isShown(issue));
   return runs.filter(({ createdAt }) => createdAt >= midnight).length + hidden.length;
 }

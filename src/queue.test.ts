@@ -183,6 +183,8 @@ describe('countToday', () => {
     const old = aRun(3, false, midnight + 1);
     expect(countToday([labeled(3), labeled(4)], [old, aRun(4)], NOW)).toBe(3);
     expect(countToday([{ number: 3, since: midnight - 1 }], [], NOW)).toBe(0);
+    // The title of a run can miss the number, and the run still counts one time.
+    expect(countToday([labeled(3)], [aRun(null)], NOW)).toBe(1);
   });
 });
 
