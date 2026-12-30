@@ -16,6 +16,12 @@ export interface Git {
   readonly changedPaths: (from: string, to: string) => string[];
   readonly commitMessages: (from: string, to: string) => string;
   readonly output: (args: readonly string[]) => string;
+  /** Gives a new commit with both, and leaves the checkout as it is. It throws when they conflict. */
+  readonly merge: (
+    commit: string,
+    other: string,
+    author: { readonly name: string; readonly email: string }
+  ) => string;
   /** With `expected`, the push fails when the branch is no longer at that commit. */
   readonly push: (commit: string, branch: string, expected?: string) => void;
 }
@@ -37,6 +43,13 @@ export function openGit(cwd: string): Git {
       return [...new Set(output(log).split('\0').filter(Boolean))];
     },
     commitMessages: (from, to) => output(['log', '--format=%B', `${from}..${to}`]),
+    merge: (commit, other, { name, email }) => {
+      const tree = output(['merge-tree', '--write-tree', '--no-messages', commit, other]).trim();
+      const identity = ['-c', `user.name=${name}`, '-c', `user.email=${email}`];
+      const parents = ['-p', commit, '-p', other];
+      const message = 'chore: merge the default branch';
+      return output([...identity, 'commit-tree', tree, ...parents, '-m', message]).trim();
+    },
     // The token of the App comes from the environment, so no file holds it.
     push: (commit, branch, expected) => {
       output([

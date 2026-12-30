@@ -52,6 +52,28 @@ describe('openGit', () => {
     expect(commitMessages('main', 'work')).toBe('test: a commit\n\n');
   });
 
+  it('merges two commits without a change to the checkout, and throws when they conflict', () => {
+    const cwd = aRepo(['a.ts', 'b.ts']);
+    git(cwd, 'switch', '--quiet', '--create', 'work');
+    commitFiles(cwd, { 'a.ts': 2 });
+    git(cwd, 'switch', '--quiet', '--create', 'other', 'main');
+    commitFiles(cwd, { 'a.ts': 3 });
+    git(cwd, 'switch', '--quiet', 'main');
+    commitFiles(cwd, { 'b.ts': 2 });
+    const { merge, isAncestor } = openGit(cwd);
+    const author = { name: 'builder[bot]', email: 'b@example.com' };
+    const main = git(cwd, 'rev-parse', 'main');
+
+    const commit = merge('work', 'main', author);
+    expect(isAncestor('work', commit) && isAncestor('main', commit)).toBe(true);
+    expect(git(cwd, 'diff', '--name-only', 'work', commit)).toBe('b.ts\n');
+    expect(git(cwd, 'log', '-1', '--format=%an %ae %cn', commit)).toBe(
+      'builder[bot] b@example.com builder[bot]\n'
+    );
+    expect(git(cwd, 'rev-parse', 'HEAD') + git(cwd, 'status', '--short')).toBe(main);
+    expect(() => merge('work', 'other', author)).toThrow('git failed with status 1.');
+  });
+
   it('pushes the last commit, also when a tag has the name of the branch', () => {
     const origin = aRepo(['a.ts']);
     const [work, clean] = [join(aFolder(), 'work'), join(aFolder(), 'clean')];

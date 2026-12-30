@@ -11,6 +11,7 @@ import { publish } from './publish.ts';
 
 const BRANCH = 'factory/issue-5-1';
 const PULL_BRANCH = 'factory/issue-5-77-1';
+const WORKFLOW = '.github/workflows/factory.yml';
 const READY = { 'result.json': '{"status":"ready"}', 'pr-body.md': 'Part 1 is the store.\n' };
 const config = aConfig({ refusedText: ['[deploy]'], holdLabels: ['needs-design'] });
 
@@ -22,6 +23,8 @@ interface Scene {
   readonly files?: Readonly<Record<string, string>>;
   /** What the agent does in its clone of the project, on its branch. */
   readonly work?: ((cwd: string) => void) | null;
+  /** Files with a number of lines each, which `main` gets while the agent works. */
+  readonly onMain?: Readonly<Record<string, number>>;
   readonly failedPushes?: number;
   /** Why the token of the person does not work, in a project that needs a person as the author. */
   readonly tokenFault?: string;
@@ -60,6 +63,7 @@ async function run({
   later = {},
   files = READY,
   work = (cwd) => commitFiles(cwd, { 'src/a.ts': 3 }),
+  onMain,
   failedPushes = 0,
   tokenFault,
   faults = Infinity,
@@ -86,6 +90,10 @@ async function run({
   }
   const commit = git(agent, 'rev-parse', 'HEAD').trim();
   fix?.meanwhile?.(origin, agent, clean);
+  if (onMain) {
+    commitFiles(origin, onMain);
+    git(clean, 'pull', '--quiet');
+  }
 
   const real = openGit(clean);
   let pushes = 0;
@@ -150,7 +158,9 @@ async function run({
   const isPushed = git(origin, 'branch', '--list', BRANCH) !== '';
   const comment = comments.join('\n');
   const seen = { pulls, labels, comment, notes, waits, edits };
-  return { ...seen, isPushed, pushes, opens, commit, tip: tip() };
+  const pushed = isPushed ? git(origin, 'rev-parse', BRANCH).trim() : null;
+  const linesOf = (path: string) => git(origin, 'show', `${BRANCH}:${path}`).split('\n').length - 1;
+  return { ...seen, isPushed, pushed, linesOf, pushes, opens, commit, tip: tip() };
 }
 
 describe('publish', () => {
@@ -286,6 +296,26 @@ describe('publish', () => {
       expect(text).toContain('The factory cut this text.');
       expect(text.length).toBeLessThan(65_536);
     }
+  });
+
+  it('merges the default branch when a workflow file changed on it during the run', async () => {
+    const onMain = { [WORKFLOW]: 2, 'src/new.ts': 500 };
+    const { pulls, labels, linesOf } = await run({ onMain });
+    expect({ pulls: pulls.length, labels }).toEqual({ pulls: 1, labels: ['factory:pr-open'] });
+    expect([WORKFLOW, 'src/new.ts', 'src/a.ts'].map(linesOf)).toEqual([2, 500, 3]);
+  });
+
+  it('pushes the commits as they are when only other files changed on it', async () => {
+    const { pushed, commit } = await run({ onMain: { 'src/new.ts': 5 } });
+    expect(pushed).toBe(commit);
+  });
+
+  it('gives the reason when the work does not merge with the new workflow files', async () => {
+    const onMain = { [WORKFLOW]: 2, 'src/a.ts': 9 };
+    const { isPushed, labels, comment } = await run({ onMain });
+    expect({ isPushed, labels }).toEqual({ isPushed: false, labels: ['factory:failed'] });
+    expect(comment).toContain('A workflow file changed on `main` during the run');
+    expect(comment).toContain('`factory-work` artifact');
   });
 
   it('pushes again when a push fails', async () => {
