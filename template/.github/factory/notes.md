@@ -1,0 +1,3 @@
+- Before each commit, run `npm run typecheck`, `npm run lint`, and `npm test -- <file>` for the test files of the code that you changed.
+- Read `docs/architecture.md` before you add a module.
+- Never remove or rename an export of the published package.
