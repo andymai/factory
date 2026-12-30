@@ -9,7 +9,20 @@ const LIMIT_OF_GITHUB = 65_536;
 describe('endOfLog', () => {
   const time = '2026-12-30T03:57:00.1234567Z';
 
-  it('leaves out the times, the colors and what comes after the last error', () => {
+  it('keeps the end of a long line before the last error', () => {
+    const end = endOfLog(`${'a'.repeat(15_000)}b\n##[error]Exit code 1.\n`);
+    expect(end).toMatch(/^a+b\n##\[error\]Exit code 1\.$/);
+    expect(end).toHaveLength(10_000);
+  });
+
+  it('keeps a step that explains the failure, and an error of the cleanup', () => {
+    const report = '##[error]Exit code 1.\nThe server had no port.';
+    expect(endOfLog(`${report}\nPost job cleanup.\ngit version 2`)).toBe(report);
+    const cleanup = `${report}\nPost job cleanup.\n##[error]No space left.`;
+    expect(endOfLog(cleanup)).toBe(cleanup);
+  });
+
+  it('leaves out the times, the colors and the cleanup after the last error', () => {
     const log = [
       `\uFEFF${time} \u001B[31mFAIL\u001B[0m a.test.ts`,
       `${time}   expected 2`,

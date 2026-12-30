@@ -2,22 +2,24 @@ import { stripVTControlCharacters } from 'node:util';
 
 /** Enough for the summary of a test run, and short enough for the agent to read in one piece. */
 const MAX_LOG = 10_000;
+const MAX_HALF_LINE = 500;
 
 /** GitHub puts the time before each line of a log. */
 const LOG_TIME = /^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/gm;
 
 /**
- * The part of a log that shows why a job failed. The steps that clean up come
- * after the failed step, so the text ends at the last error.
+ * The part of a log that shows why a job failed. The runner cleans up at the
+ * end of each job, so the text stops there, unless the cleanup has an error.
  */
 export function endOfLog(log: string): string {
   const text = stripVTControlCharacters(log).replaceAll('\r\n', '\n').replace(LOG_TIME, '');
-  const error = text.lastIndexOf('##[error]');
-  const stop = error === -1 ? -1 : text.indexOf('\n', error);
-  const all = text.slice(0, stop === -1 ? undefined : stop).trimEnd();
+  const cleanup = text.indexOf('\nPost job cleanup.', text.lastIndexOf('##[error]'));
+  const all = text.slice(0, cleanup === -1 ? undefined : cleanup).trimEnd();
   if (all.length <= MAX_LOG) return all;
   const end = all.slice(-MAX_LOG);
-  return end.slice(end.indexOf('\n') + 1);
+  // A half line goes away only when it is short, because a long one can have the reason.
+  const firstLine = end.indexOf('\n') + 1;
+  return firstLine <= MAX_HALF_LINE ? end.slice(firstLine) : end;
 }
 
 /** GitHub takes 65,536 characters in a text. A quote can add two to each character, so this fits. */
