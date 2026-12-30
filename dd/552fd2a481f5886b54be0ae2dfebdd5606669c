@@ -1,0 +1,25 @@
+src/config.test.ts
+  s_d24a3fa45459cf::t_9e76e1eaa294f5 29-33,60-61
+src/gate.test.ts
+  s_d24a3fa45459cf::t_9e76e1eaa294f5 64-78
+docs/project-files.md
+  s_d24a3fa45459cf::t_9e76e1eaa294f5 33
+src/config.ts
+  s_d24a3fa45459cf::t_9e76e1eaa294f5 121-126,150-153,155-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd552fd2a481f5886b54be0ae2dfebdd5606669c",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
