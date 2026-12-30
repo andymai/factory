@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { summarize, table, type Item, type Range } from './summary.ts';
+import { daysOf, summarize, table, type Item } from './summary.ts';
 
 /** Labels of the factory that this script counts. They stay in the history of an issue. */
 const TIMELINE = `timelineItems(itemTypes: [LABELED_EVENT], first: 100) {
+  filteredCount
   nodes { ... on LabeledEvent { createdAt label { name } } }
 }`;
 
@@ -22,6 +23,7 @@ const AT_ONCE = 5;
 
 interface Node extends Omit<Item, 'labeled'> {
   readonly timelineItems: {
+    readonly filteredCount: number;
     readonly nodes: readonly {
       readonly createdAt: string;
       readonly label: { readonly name: string };
@@ -39,6 +41,9 @@ async function search(text: string): Promise<Item[]> {
     .filter(Boolean)
     .map((line) => {
       const { timelineItems, ...item } = JSON.parse(line) as Node;
+      if (timelineItems.filteredCount > timelineItems.nodes.length) {
+        throw new Error(`#${item.number} has more labels in its history than one request gives.`);
+      }
       const labeled = timelineItems.nodes.map(({ createdAt, label }) => ({
         at: createdAt,
         name: label.name,
@@ -54,14 +59,6 @@ async function searchAll(texts: readonly string[]): Promise<Item[]> {
     items.push(...found.flat());
   }
   return items;
-}
-
-function daysOf({ from, to }: Range): string[] {
-  const days: string[] = [];
-  for (let day = new Date(from); day <= new Date(to); day.setUTCDate(day.getUTCDate() + 1)) {
-    days.push(day.toISOString().slice(0, 10));
-  }
-  return days;
 }
 
 const [repo, branch, from, to] = process.argv.slice(2);

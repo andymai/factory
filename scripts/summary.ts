@@ -7,10 +7,30 @@ export interface Item {
   readonly labeled: readonly { readonly at: string; readonly name: string }[];
 }
 
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
+
 /** Two days in UTC, and both of them count. */
 export interface Range {
   readonly from: string;
   readonly to: string;
+}
+
+function readDay(text: string): number {
+  const time = Date.parse(`${text}T00:00:00Z`);
+  if (Number.isNaN(time) || dayOf(time) !== text) {
+    throw new Error(`Not a day: "${text}". Write it as 2026-01-31.`);
+  }
+  return time;
+}
+
+/** Each day of the range. A day that does not exist, such as February 30, is an error. */
+export function daysOf({ from, to }: Range): string[] {
+  const length = (readDay(to) - readDay(from)) / DAY + 1;
+  if (length < 1) throw new Error(`${from} is after ${to}.`);
+  return Array.from({ length }, (_, index) => dayOf(readDay(from) + index * DAY));
 }
 
 /** The pull requests with at least `from` added lines, and fewer than the `from` of the next size. */
@@ -34,7 +54,9 @@ export interface Summary {
   readonly blocked: number;
 }
 
-const HOUR = 3_600_000;
+/** The first factory used the second name. */
+const BLOCKED = ['factory:blocked', 'agent-blocked'];
+
 const SIZES = [0, 100, 200, 300, 400];
 
 function median(values: readonly number[]): number {
@@ -56,12 +78,17 @@ function sizesOf(pulls: readonly Item[]): Size[] {
   });
 }
 
-/** `pulls` closed in the range. `issues` can hold more than the ones that the worker started on. */
+/**
+ * `pulls` closed in the range. `issues` opened in it, and can hold more than
+ * the ones that the worker started on. Each one counts with all its labels up
+ * to now, also when a run ended after the range.
+ */
 export function summarize(pulls: readonly Item[], issues: readonly Item[], range: Range): Summary {
   const merged = pulls.filter((pull) => pull.mergedAt);
   const rounds = pulls.map((pull) => times(pull, 'factory:fixing'));
   const started = issues.filter((issue) => times(issue, 'factory:running') > 0);
-  const having = (name: string): number => started.filter((issue) => times(issue, name) > 0).length;
+  const having = (...names: string[]): number =>
+    started.filter((issue) => names.some((name) => times(issue, name) > 0)).length;
   return {
     range,
     closed: pulls.length,
@@ -79,7 +106,7 @@ export function summarize(pulls: readonly Item[], issues: readonly Item[], range
     ),
     started: started.length,
     failed: having('factory:failed'),
-    blocked: having('agent-blocked'),
+    blocked: having(...BLOCKED),
   };
 }
 
@@ -101,7 +128,7 @@ export function table(summary: Summary): string {
     ['Handed over to a person', share(summary.handedOver, closed)],
     ['Median of the added lines, merged', String(summary.medianAdded)],
     ['Median time from the pull request to the merge', `${summary.medianHours.toFixed(1)} hours`],
-    ['Issues that the worker started on', String(started)],
+    ['Issues from this period that the worker started on', String(started)],
     ['Stopped at least once without a pull request', share(summary.failed, started)],
     ['Asked at least once for a decision', share(summary.blocked, started)],
   ];

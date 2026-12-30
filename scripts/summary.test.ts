@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarize, table, type Item } from './summary.ts';
+import { daysOf, summarize, table, type Item } from './summary.ts';
 
 const RANGE = { from: '2026-12-01', to: '2026-12-02' };
 const at = '2026-12-01T10:00:00Z';
@@ -27,6 +27,7 @@ describe('summarize', () => {
       issue('factory:running'),
       issue('factory:running', 'factory:failed', 'factory:running', 'factory:failed'),
       issue('factory:running', 'agent-blocked'),
+      issue('factory:running', 'factory:blocked'),
     ],
     RANGE
   );
@@ -56,7 +57,7 @@ describe('summarize', () => {
   });
 
   it('counts each issue one time, and only an issue that the worker started on', () => {
-    expect(summary).toMatchObject({ started: 3, failed: 1, blocked: 1 });
+    expect(summary).toMatchObject({ started: 4, failed: 1, blocked: 2 });
   });
 
   it('writes a table with the dates and the shares', () => {
@@ -70,5 +71,23 @@ describe('summarize', () => {
 
   it('reads an empty period', () => {
     expect(table(summarize([], [], RANGE))).toContain('| Merged | 0 |');
+  });
+});
+
+describe('daysOf', () => {
+  it('gives both ends and the days between them', () => {
+    expect(daysOf({ from: '2026-02-27', to: '2026-03-01' })).toEqual([
+      '2026-02-27',
+      '2026-02-28',
+      '2026-03-01',
+    ]);
+  });
+
+  it.each([
+    ['2026-02-30', '2026-03-02', 'Not a day: "2026-02-30"'],
+    ['2026-02-01', 'soon', 'Not a day: "soon"'],
+    ['2026-12-29', '2026-12-10', '2026-12-29 is after 2026-12-10'],
+  ])('refuses %s to %s', (from, to, message) => {
+    expect(() => daysOf({ from, to })).toThrow(message);
   });
 });
