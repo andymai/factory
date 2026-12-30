@@ -1,0 +1,26 @@
+src/github.test.ts
+  s_d24a3fa45459cf::t_722d662c112662 146
+src/queue.test.ts
+  s_d24a3fa45459cf::t_722d662c112662 4-10,74-92,105-109,117-118,120,125,140,146
+  s_d24a3fa45459cf::t_e360d33e7185af 126-139,141-145,147-151
+src/github.ts
+  s_d24a3fa45459cf::t_e82c888cc1f719 19-20,127
+src/queue.ts
+  s_d24a3fa45459cf::t_e82c888cc1f719 10-11,29-30,33-38,43,50-51,55,90,92-97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bfb77ff9466461973f350fce1b0f4f691d218bec",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
