@@ -1,0 +1,33 @@
+docs/project-files.md
+  s_d24a3fa45459cf::t_8daf903ff8bec6 44
+src/queue.ts
+  s_d24a3fa45459cf::t_30e161586721a4 78
+  s_d24a3fa45459cf::t_8daf903ff8bec6 64-65,72,80
+src/queue.test.ts
+  s_d24a3fa45459cf::t_8daf903ff8bec6 96-99,118,146,148-149,151-152,154-155
+  s_d24a3fa45459cf::t_d944cfaeae659a 126-133,147,150,153
+  s_d24a3fa45459cf::t_f07e3f49947d92 156-157
+src/main.ts
+  s_d24a3fa45459cf::t_8daf903ff8bec6 56-61
+.github/workflows/queue.yml
+  s_d24a3fa45459cf::t_8daf903ff8bec6 5-8,25-29,70
+test/workflows.test.ts
+  s_d24a3fa45459cf::t_8daf903ff8bec6 2,14-22
+  s_d24a3fa45459cf::t_7433f830ffc7eb 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79520663d0d5ee8492204c4aeb59467a63bccbc2",
+  "prompts": {},
+  "sessions": {
+    "s_d24a3fa45459cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff8132d1-c3da-4551-bd93-4e0bc531ddda",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Andy Aragon <hi@andymai.com>"
+    }
+  }
+}
