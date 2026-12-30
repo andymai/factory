@@ -6,6 +6,10 @@ paths:
     ignore:
       - 'unexpected key "cache-mode" for "job" section'
       - 'property "workflow_(repository|sha)" is not defined in object type'
+  .github/workflows/queue.yml:
+    ignore:
+      - 'unexpected key "cache-mode" for "job" section'
+      - 'property "workflow_(repository|sha)" is not defined in object type'
   .github/workflows/factory.yml:
     ignore:
       - 'unexpected key "cache-mode" for "job" section'

@@ -1,0 +1,61 @@
+name: Queue
+
+# Starts the worker on the oldest issue with the label factory:queued. No agent
+# and no code of the project runs here, because the token can start workflows.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  issues:
+    types: [labeled]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch
+    if: >-
+      vars.FACTORY_ENABLED == 'true' &&
+      (github.event_name == 'schedule' || github.event.label.name == 'factory:queued')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Two dispatchers at the same time could start too many runs.
+    concurrency:
+      group: factory-queue
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+    cache-mode: none
+    steps:
+      - name: Check out the factory
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: factory
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: factory/.nvmrc
+          package-manager-cache: false
+
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          path: project
+          persist-credentials: false
+
+      - name: Start the worker on the next issues
+        run: node ../factory/src/main.ts dispatch
+        working-directory: project
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Both events run on the default branch.
+          BASE: ${{ github.ref_name }}
