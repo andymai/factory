@@ -209,7 +209,8 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     },
     readLog: (check) => {
       try {
-        return api([`repos/${repo}/actions/jobs/${check}/logs`]);
+        // The CLI refuses a text with colors without this option.
+        return api(['--allow-escape-sequences', `repos/${repo}/actions/jobs/${check}/logs`]);
       } catch {
         note(`GitHub did not give the log of the check ${check}.`);
         return null;

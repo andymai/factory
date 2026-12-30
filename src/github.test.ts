@@ -95,7 +95,8 @@ function withGh(
 echo "$GH_TOKEN $*" >> '${log}'
 case "$GH_TOKEN $*" in
   github_pat_old* |*DELETE*failed | *title=bad* | *jobs/40*) exit 1 ;;
-  *jobs/31/logs) echo 'It fails.' ;;
+  *--allow-escape-sequences*jobs/31/logs) echo 'It fails.' ;;
+  *jobs/31/logs) exit 1 ;;
   *state=open*) echo ${open} ;;
   *pulls/7/reviews?per_page*) jq -r "\${@: -1}" '${folder}/reviews' ;;
   *pulls/7/comments?per_page*) jq -r "\${@: -1}" '${folder}/lines' ;;
