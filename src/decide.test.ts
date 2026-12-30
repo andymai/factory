@@ -31,14 +31,19 @@ interface Scene {
   readonly runs?: readonly WorkerRun[];
 }
 
-/** Decides for one pull request. Its check passes, and its review is below the limit. */
+/** Decides for #20 after an error on #19. Its check passes, and its review is below the limit. */
 function decideFor({ pull, issue, comments = [], score = 3, checks, runs = [] }: Scene) {
   const branch = 'factory/issue-4-1-1';
-  const open = anIssue({ number: 20, author: 'builder[bot]', isPullRequest: true });
+  const state = anIssue({ number: 20, author: 'builder[bot]', isPullRequest: true });
+  const open = { ...state, branch, isFork: false, openedAt: NOW };
   const details = { branch, head: 'abc', isFork: false, reviewComments: [], failedChecks: [] };
+  const broken = { ...open, number: 19 };
   const github = {
-    openPulls: () => [{ ...open, branch, isFork: false, openedAt: NOW, ...pull }],
-    readIssue: (number: number) => anIssue({ number, ...(number === 20 ? { comments } : issue) }),
+    openPulls: () => [broken, { ...open, ...pull }],
+    readIssue: (number: number) => {
+      if (number === 19) throw new Error('GitHub refused.');
+      return anIssue({ number, ...(number === 20 ? { comments } : issue) });
+    },
     readPull: () => ({ ...details, reviews: [aReview(`Score: ${score}`)] }),
     checkRuns: () => checks ?? [aCheck(1, 'success')],
     failingChecks: () => [],
@@ -51,15 +56,13 @@ const fix = (round: number, reason = 'The review gives 3, and the limit is 4.') 
 ];
 
 describe('lastRuns', () => {
-  it('takes the newest run of each check, and counts all its runs', () => {
-    const runs = [aCheck(3, 'skipped'), aCheck(1, 'failure'), aCheck(2, null, 2)];
-    expect(lastRuns(runs)).toEqual([
-      { id: 3, name: 'Test', result: 'passed', runs: 2 },
-      { id: 2, name: 'Test', result: 'running', runs: 1 },
-    ]);
+  it('takes the newest run of a check, and counts the runs of its suite', () => {
+    const runs = [aCheck(3, 'cancelled', 2), aCheck(1, 'failure'), aCheck(2, 'failure', 2)];
+    expect(lastRuns(runs)).toEqual([{ id: 3, name: 'Test', result: 'failed', runs: 2 }]);
+    expect(lastRuns([...runs, aCheck(4, 'skipped', 3)])).toMatchObject([{ result: 'passed' }]);
+    expect(lastRuns([...runs, aCheck(4, null, 3)])).toMatchObject([{ result: 'running' }]);
     // The factory cannot run the check of another service again.
-    const other = lastRuns([aCheck(1, 'cancelled', 1, false)]);
-    expect(other).toMatchObject([{ result: 'failed', runs: Infinity }]);
+    expect(lastRuns([aCheck(1, 'failure', 1, false)])).toMatchObject([{ runs: Infinity }]);
   });
 });
 
@@ -94,18 +97,16 @@ describe('decide', () => {
 
   it.each<[string, Scene]>([
     ['GitHub does not show its run yet', { comments: [announced(0)] }],
-    ['its run works', { comments: [announced(5)], runs: [aRun(true)] }],
-    ['a run of a person works', { runs: [aRun(true)] }],
+    ['a run works, also one of a person', { runs: [aRun(true)] }],
   ])('starts no second fix round while %s', (_name, scene) => {
     expect(decideFor(scene)).toEqual([]);
   });
 
-  it('starts the next round when the last run ended or never came, up to the limit', () => {
+  it('counts the rounds that the App announced, up to the limit', () => {
     expect(decideFor({ comments: [announced(5)], runs: [aRun(false)] })).toEqual(fix(2));
     expect(decideFor({ comments: [announced(131)] })).toEqual(fix(2));
     const last = decideFor({ comments: [announced(400), announced(200)] });
     expect(last).toMatchObject([{ next: { step: 'person' } }]);
-    // Only the comments of the App count.
     expect(decideFor({ comments: [announced(1, 'stranger')] })).toEqual(fix(1));
   });
 

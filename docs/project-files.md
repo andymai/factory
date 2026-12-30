@@ -49,7 +49,7 @@ In a path, `*` stands for a part of one name, and `**/` for any folders. A folde
 The [gate](../src/gate.ts) decides what a pull request needs next, and [does it](../src/decide.ts). It works only on a public repo. A project at an older commit of the factory does not know its two limits, and stops at them.
 
 - `fixRounds` is 2 when you leave it out. After this many fix rounds, a person takes over a pull request that is not ready. With 0, a person gets it at the first fault. Only the rounds that the gate started count.
-- `reviewScore` is the lowest score of a review that needs no fix round. The gate reads the number after `Score:` in the last review of the newest commit, from a maintainer or one of the `reviewers`. When you leave it out, the gate does not look at the review.
+- `reviewScore` is the lowest score of a review that needs no fix round. The gate reads the number after `Score:` in the last review of the newest commit that has one, from a maintainer, the App or one of the `reviewers`. When you leave it out, the gate does not look at the review.
 - It runs a check again after the first fault. GitHub sends no event for the end of this second run, so the next step can take an hour. The agent then gets the name of the check without its log.
 - It leaves a pull request alone that has the label `factory:handoff`, a hold label or an assignee. To give one back, remove the label. The rounds before it still count.
 

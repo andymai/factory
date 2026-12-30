@@ -9,6 +9,7 @@ An agent that writes code also runs code. On a public repo, it can also read tex
 | `GITHUB_TOKEN`, write actions and issues            | Queue   | The step that starts the worker. No agent runs here.   |
 | `GITHUB_TOKEN`, read actions, contents and issues   | Work    | The steps that read the task, and Claude Code          |
 | `CLAUDE_CODE_OAUTH_TOKEN`                           | Work    | The agent step only                                    |
+| `GITHUB_TOKEN`, read actions, checks and issues     | Decide  | The step of the gate that decides. No agent runs here. |
 | `GITHUB_TOKEN`, write actions                       | Act     | The step of the gate that acts. No agent runs here.    |
 | App token, write issues and pull requests           | Act     | The same step. The job that decides has no secret.     |
 | App token, write contents, issues and pull requests | Publish | The last step only. It cannot change a workflow file.  |

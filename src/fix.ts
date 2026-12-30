@@ -32,7 +32,7 @@ export interface PullDetails {
   /** The last commit of the branch. */
   readonly head: string;
   readonly isFork: boolean;
-  /** The text that a review has next to its comments on lines, and the commit that it is for. */
+  /** The text that a review has next to its comments on lines. */
   readonly reviews: readonly (Comment & { readonly commit?: string })[];
   readonly reviewComments: readonly ReviewComment[];
   readonly failedChecks: readonly FailedCheck[];

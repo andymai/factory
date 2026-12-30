@@ -1,7 +1,7 @@
 import type { ProjectConfig } from './config.ts';
 import { isReadable, refuseFix, type PullDetails } from './fix.ts';
 import { MAX_RUNS, nextStep, type Check, type Step } from './gate.ts';
-import type { CheckRun, GateGitHub, WorkerRun } from './github.ts';
+import type { CheckRun, GateGitHub, OpenPull, WorkerRun } from './github.ts';
 import { HANDOFF, issueOfBranch, refuseTask, type Comment } from './issue.ts';
 import { WORKER_MINUTES } from './queue.ts';
 
@@ -20,21 +20,20 @@ type Note = (line: string) => void;
 
 const PASSED = new Set(['success', 'neutral', 'skipped']);
 
-/** The last run of each check. A second workflow has its own suite, also for the same name. */
+/** The newest run of each check. A new event starts a new suite on the same commit. */
 export function lastRuns(runs: readonly CheckRun[]): readonly (Check & { readonly id: number })[] {
   const oldestFirst = runs.toSorted((a, b) => a.id - b.id);
-  const checks = Map.groupBy(oldestFirst, ({ suite, name }) => `${suite} ${name}`);
-  return [...checks.values()].flatMap((all) =>
-    all.slice(-1).map(({ id, name, conclusion, isJob }) => {
+  return [...Map.groupBy(oldestFirst, ({ name }) => name).values()].flatMap((all) =>
+    all.slice(-1).map(({ id, name, suite, conclusion, isJob }) => {
       const result = PASSED.has(conclusion ?? '') ? 'passed' : 'failed';
       // The factory can only run a job of GitHub Actions again.
-      const count = isJob ? all.length : Infinity;
+      const count = isJob ? all.filter((run) => run.suite === suite).length : Infinity;
       return { id, name, result: conclusion === null ? 'running' : result, runs: count };
     })
   );
 }
 
-/** The number after `Score:` in the last review of the commit, or null when there is none. */
+/** The number after `Score:` in the last review of the commit that has one, or null. */
 export function scoreOf(
   reviews: PullDetails['reviews'],
   commit: string,
@@ -65,13 +64,11 @@ export function decide(
   note: Note,
   now: number
 ): readonly Action[] {
-  const pulls = github
-    .openPulls()
-    .filter((pull) => refuseFix(pull, pull, config) === null && !pull.labels.includes(HANDOFF));
-  if (pulls.length === 0) return [];
+  const isOurs = (pull: OpenPull): boolean =>
+    refuseFix(pull, pull, config) === null && !pull.labels.includes(HANDOFF);
   const failingOnBase = github.failingChecks(base);
   const workerRuns = github.workerRuns();
-  return pulls.flatMap(({ number: pull, branch }) => {
+  const actionsOf = ({ number: pull, branch }: OpenPull): readonly Action[] => {
     const { comments } = github.readIssue(pull);
     const rounds = comments.filter((comment) => isAnnouncement(comment, config));
     const runs = workerRuns.filter(({ issue }) => issue === pull);
@@ -92,6 +89,15 @@ export function decide(
       .filter(({ name }) => config.requiredChecks.includes(name))
       .map(({ id }) => id);
     return [{ pull, next, round: rounds.length + 1, again }];
+  };
+  const pulls = github.openPulls().filter(isOurs);
+  return pulls.flatMap((pull) => {
+    try {
+      return actionsOf(pull);
+    } catch (error) {
+      note(`#${pull.number}: ${(error as Error).message}`);
+      return [];
+    }
   });
 }
 
@@ -108,8 +114,8 @@ export function act(
       if (next.step === 'rerun') github.rerun(again);
       if (next.step === 'fix') {
         // The comment comes first, so a worker that never starts also ends after the last round.
-        const start = `Fix round ${round} of ${limits.fixRounds} starts.`;
-        github.comment(pull, `${start} ${next.reasons.join(' ')}`);
+        const reasons = next.reasons.join(' ');
+        github.comment(pull, `Fix round ${round} of ${limits.fixRounds} starts. ${reasons}`);
         github.startWorker(pull);
       }
       if (next.step === 'person') {

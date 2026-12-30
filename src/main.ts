@@ -61,8 +61,7 @@ const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
   decide: () => {
     const { config } = readProject('.');
     const actions = decide(env('BASE'), config, github(), note, Date.now());
-    // Without an action, the output is empty, and the second job does not start.
-    setOutput('actions', actions.length > 0 ? JSON.stringify(actions) : '');
+    setOutput('actions', JSON.stringify(actions));
   },
   dispatch: () => {
     const { config } = readProject('.');

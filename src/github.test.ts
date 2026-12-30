@@ -236,7 +236,7 @@ describe('setOutcome', () => {
   });
 });
 
-describe('the requests of the queue', () => {
+describe('the requests of the queue and the gate', () => {
   it('read the issues with a label, without the words of their authors', () => {
     const state = { isOpen: true, labels: ['bug'], assignees: ['ben'] };
     expect(withGh().github.listIssues('factory:queued')).toEqual([
@@ -298,13 +298,10 @@ describe('the requests of the queue', () => {
       'app api repos/o/r/actions/workflows/factory.yml/dispatches -f ref=factory/runner -f inputs[issue]=5',
     ]);
   });
-});
 
-describe('the requests of the gate', () => {
   it('read all runs of the checks on a commit', () => {
-    expect(withGh().github.checkRuns('def')).toEqual([
-      { id: 41, name: 'Test', suite: 4, conclusion: null, isJob: false },
-    ]);
+    const check = { id: 41, name: 'Test', suite: 4, conclusion: null, isJob: false };
+    expect(withGh().github.checkRuns('def')).toEqual([check]);
   });
 
   it('start workflows with their own token, and run the failed jobs again one time', () => {

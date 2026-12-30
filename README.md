@@ -31,7 +31,7 @@ Labels say where an issue is. A person gives the first one. The factory gives th
 | `factory:pr-open` | The pull request is open.                                             |
 | `factory:blocked` | The agent asks a question in a comment. Answer it, and start again.   |
 | `factory:failed`  | There is no pull request. A comment gives the reason and the run log. |
-| `factory:handoff` | The gate gave this pull request to a person. A comment says why.      |
+| `factory:handoff` | A person has the pull request now, and only a person takes this away. |
 
 The worker does not start on some issues, for example on a closed one or on one with a hold label. The reason is then only in the log of the run or of the queue.
 
