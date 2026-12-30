@@ -8,7 +8,7 @@
 
 **Why my projects follow `main`.** I maintain them and the factory, so a second pull request in each project adds no review. The next run of a project has the change, with no push of `factory/runner`. A run uses one commit for all its jobs, also when `main` moves during the run.
 
-**What protects `main`.** A push to `main` runs with the secrets of each project that follows it. So a ruleset lets a change in only through a pull request with green checks. This repo is also a project of the factory, and a [test](../test/template.test.ts) compares its call with the worker of the same commit. A change that breaks the call fails there before it can reach another project.
+**What protects `main`.** A push to `main` runs with the secrets of each project that follows it. So a ruleset lets a change in only through a pull request, after the CI jobs and the review of [Greptile](https://www.greptile.com) pass. No person has to read a pull request that the factory opens in this repo. This repo is also a project of the factory, and a [test](../test/template.test.ts) compares its call with the worker of the same commit. A change that breaks the call fails there before it can reach another project.
 
 **Where the differences go.** Three files in the project hold them: settings for the scripts, notes for the agent, and the workflow that calls. They come from the default branch, so a pull request cannot change the rules that apply to it.
 
