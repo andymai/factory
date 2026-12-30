@@ -1,0 +1,26 @@
+src/refusal.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-2,5-8,12-14,24-25,27-31,34-37
+  s_01efaecd3158e0::t_84cd8a8b9edacc 3-4,9-11,15-23,26,32-33,38
+src/refusal.test.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-50
+src/size.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-29
+src/size.test.ts
+  s_01efaecd3158e0::t_bfda35c8ea363e 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a24329dbb12e89f8ae5563ac771a00dc7d5d563",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
