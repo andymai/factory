@@ -10,6 +10,7 @@ describe('chooseTitle', () => {
     ['the issue when the agent gives no title', PLAIN, null],
     ['the issue when the agent title has another form', PLAIN, 'Recolor letters'],
     ['the issue when the agent title starts with a capital', PLAIN, 'fix: Recolor letters'],
+    ['the issue when the agent title is one capital', 'fix: Recolor letters', 'fix: A'],
     ['the issue when the agent title is too long for GitHub', PLAIN, `fix: ${'a'.repeat(252)}`],
     ['the issue when the agent announces a breaking change', PLAIN, 'feat!: recolor letters'],
     ['the issue when the agent breaks one scope', PLAIN, 'feat(api)!: recolor letters'],

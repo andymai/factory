@@ -1,5 +1,5 @@
 const CONVENTIONAL =
-  /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?<capital>[A-Z])?.+$/;
+  /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?:(?<capital>[A-Z])|[^A-Z]).*$/;
 
 /** GitHub accepts no longer title. */
 const MAX_TITLE = 256;
