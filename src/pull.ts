@@ -1,11 +1,13 @@
 const CONVENTIONAL =
-  /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?:(?<capital>[A-Z])|[^A-Z]).*$/;
+  /^(?<start>(?:feat|fix|perf|refactor|revert|chore|test|docs|style|ci|build)(?:\([^()]+\))?(?<breaking>!)?: )(?<text>.+)$/;
 
 /** GitHub accepts no longer title. */
 const MAX_TITLE = 256;
 
 const parse = (title: string | null) =>
   title === null || title.length > MAX_TITLE ? undefined : CONVENTIONAL.exec(title)?.groups;
+
+const hasCapital = (text = ''): boolean => /^[A-Z]/.test(text);
 
 /**
  * Many projects make their next version number from the type in the title, and
@@ -14,9 +16,9 @@ const parse = (title: string | null) =>
  */
 export function chooseTitle(issueTitle: string, agentTitle: string | null): string {
   const issue = parse(issueTitle);
-  if (issue !== undefined && issue.capital === undefined) return issueTitle;
+  if (issue !== undefined && !hasCapital(issue.text)) return issueTitle;
   const agent = parse(agentTitle);
-  if (agentTitle === null || agent === undefined || agent.capital !== undefined) return issueTitle;
+  if (agentTitle === null || agent === undefined || hasCapital(agent.text)) return issueTitle;
   const isAllowed =
     issue === undefined ? agent.breaking === undefined : agent.start === issue.start;
   return isAllowed ? agentTitle : issueTitle;
