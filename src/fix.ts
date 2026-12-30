@@ -29,6 +29,8 @@ export interface CheckLog {
 /** What a pull request has on top of an issue. */
 export interface PullDetails {
   readonly branch: string;
+  /** The last commit of the branch. */
+  readonly head: string;
   readonly isFork: boolean;
   /** The text that a review has next to its comments on lines. */
   readonly reviews: readonly Comment[];
@@ -102,15 +104,30 @@ export function readCheckLogs(
     });
 }
 
+/** A block that the text cannot end. */
+function fenced(text: string): string {
+  const ticks = (text.match(/`+/g) ?? []).map((run) => run.length);
+  const fence = '`'.repeat(Math.max(2, ...ticks) + 1);
+  return `${fence}\n${text}\n${fence}`;
+}
+
 function showCheck({ name, log }: CheckLog): string {
   if (log === null) {
     return `### ${name}\n\nIts log is not here, because GitHub did not give it, or because a person who is not trusted started the run.`;
   }
-  const end = endOfLog(log);
-  const ticks = (end.match(/`+/g) ?? []).map((run) => run.length);
-  const fence = '`'.repeat(Math.max(2, ...ticks) + 1);
-  return `### ${name}\n\nThe end of its log:\n\n${fence}\n${end}\n${fence}`;
+  return `### ${name}\n\nThe end of its log:\n\n${fenced(endOfLog(log))}`;
 }
+
+/** The prompt of the worker is for a new pull request, so the brief has what is different. */
+const FIX_RULES = `## Rules of a fix round
+
+The pull request is open. Where these rules and the prompt disagree, follow these rules.
+
+- Your branch starts at the last commit of the pull request. Add new commits, and do not change the old ones.
+- Give an answer to each finding below: each review comment, each failed check, and each other comment that asks for something. Write all of them as one Markdown text to \`.factory/result.json\`: \`{"status": "ready", "answers": "**src/a.ts, line 12**\\n\\n..."}\`. Each one starts with the name of its finding, and says what you changed.
+- When a finding is wrong, change no code for it. Its answer gives the test or the result that shows this.
+- When no finding needs a change of the code, make no commit, and report ready with the answers.
+- Write \`.factory/pr-body.md\` only when the text of the pull request is wrong or is not complete after your change. Then write the full new text, because it replaces the old one. Leave out the sentences about the issue that it closes and about the run, because the factory adds them. Give a \`"title"\` only when the title is wrong.`;
 
 /** The task of a fix round, or null when nothing is open on the pull request. */
 export function buildFixBrief(
@@ -129,6 +146,8 @@ export function buildFixBrief(
   return [
     `# Open findings of pull request #${pull.number}: ${pull.title}`,
     `Source: ${pull.url}. Its commits are on \`origin/${branch}\`. Text from other people is left out on purpose. Task #${issue.number} at the end is the issue that the pull request closes.`,
+    FIX_RULES,
+    `## Text of the pull request\n\n${fenced(pull.body.trim())}`,
     ...(threads.length > 0 ? ['## Review comments without an answer'] : []),
     ...threads.map(showThread),
     ...(checks.length > 0 ? ['## Required checks that failed'] : []),

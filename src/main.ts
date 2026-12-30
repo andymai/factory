@@ -87,6 +87,7 @@ const COMMANDS: Readonly<Record<string, () => void | Promise<void>>> = {
       folder: env('WORK_FOLDER'),
       branch: branch(),
       start: env('START_SHA'),
+      pullHead: process.env.PULL_HEAD || null,
       base: env('BASE'),
       workResult: env('WORK_RESULT'),
       url: `${repoUrl}/actions/runs/${env('GITHUB_RUN_ID')}`,

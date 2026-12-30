@@ -16,6 +16,9 @@ export interface NewPull {
   readonly base: string;
 }
 
+/** A part that is not there stays as it is. */
+export type PullEdit = Partial<Pick<NewPull, 'title' | 'body'>>;
+
 export interface GitHub {
   readonly readIssue: (issue: number) => Issue;
   readonly readPull: (pull: number) => PullDetails;
@@ -48,6 +51,7 @@ export interface GitHub {
     pull: NewPull,
     personAsAuthor: boolean
   ) => number | { readonly tokenFault: string };
+  readonly editPull: (pull: number, edit: PullEdit) => void;
 }
 
 interface RestIssue {
@@ -88,6 +92,9 @@ const api = (args: readonly string[], token?: string): string =>
   run('gh', ['api', ...args], {
     env: token === undefined ? process.env : { ...process.env, GH_TOKEN: token },
   });
+
+const fieldArgs = (fields: Readonly<Record<string, string>>): string[] =>
+  Object.entries(fields).flatMap(([name, value]) => ['-f', `${name}=${value}`]);
 
 /** Gives each line that the filter writes, from all pages unless `pages` is empty. */
 const lines = (path: string, filter: string, pages = ['--paginate']): string[] =>
@@ -135,8 +142,7 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
   };
 
   const create = ({ title, body, head, base }: NewPull, token?: string): number => {
-    const fields = Object.entries({ title, body, head, base });
-    const args = fields.flatMap(([name, value]) => ['-f', `${name}=${value}`]);
+    const args = fieldArgs({ title, body, head, base });
     return Number(api([`repos/${repo}/pulls`, ...args, '--jq', '.number'], token));
   };
 
@@ -184,6 +190,7 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
       const reviews = readAll<Review>(`${path}/reviews`, 'createdAt: .submitted_at, state');
       return {
         branch: head.ref,
+        head: head.sha,
         isFork: head.repo?.id !== base.repo.id,
         // A review that only has comments on lines gives an empty text.
         reviews: reviews.filter(({ body, state }) => body.trim() !== '' && state !== 'DISMISSED'),
@@ -250,6 +257,9 @@ export function openGitHub({ repo, personalToken, note }: GitHubOptions): GitHub
     removeLabel,
     comment: (issue, body) => {
       api([`repos/${repo}/issues/${issue}/comments`, '-f', `body=${body}`]);
+    },
+    editPull: (pull, edit) => {
+      api(['-X', 'PATCH', `repos/${repo}/pulls/${pull}`, ...fieldArgs(edit)]);
     },
     openPull: (pull, personAsAuthor) => {
       if (personAsAuthor) return openAsPerson(pull);

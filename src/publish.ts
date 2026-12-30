@@ -1,21 +1,26 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectConfig } from './config.ts';
+import { refuseFix } from './fix.ts';
 import type { Git } from './git.ts';
-import type { GitHub, NewPull } from './github.ts';
-import { isTrusted, refuseWork, type Issue } from './issue.ts';
-import { parseResult, reportOutcome, type AgentResult, type Outcome } from './outcome.ts';
+import type { GitHub, NewPull, PullEdit } from './github.ts';
+import { isTrusted, issueOfBranch, refuseTask, refuseWork, type Issue } from './issue.ts';
+import { parseResult, reportOutcome } from './outcome.ts';
+import type { AgentResult, Outcome, Ready } from './outcome.ts';
 import { chooseTitle, composeBody } from './pull.ts';
 import { refuseChange } from './refusal.ts';
 import { addedLines, isTooLarge, sizeArgs } from './size.ts';
 
 export interface Run {
+  /** The number of an issue, or of a pull request for a fix round. */
   readonly issue: number;
   /** The files that the work job left: the result, the text of the pull request and the bundle. */
   readonly folder: string;
   readonly branch: string;
-  /** The commit of the default branch that the agent started from. */
+  /** The commit of the default branch that the run started from. */
   readonly start: string;
+  /** The last commit of the pull request when a fix round started, or null for an issue. */
+  readonly pullHead: string | null;
   readonly base: string;
   /** How the work job ended, as GitHub says it. */
   readonly workResult: string;
@@ -24,7 +29,10 @@ export interface Run {
 }
 
 export interface Services {
-  readonly github: Pick<GitHub, 'readIssue' | 'setOutcome' | 'comment' | 'openPull'>;
+  readonly github: Pick<
+    GitHub,
+    'readIssue' | 'readPull' | 'setOutcome' | 'comment' | 'openPull' | 'editPull'
+  >;
   readonly git: Git;
   readonly note: (line: string) => void;
   readonly wait: (ms: number) => Promise<void>;
@@ -42,10 +50,15 @@ function read(run: Run, file: string): string | null {
 }
 
 /** GitHub can answer a push with an error, and take the same push seconds later. */
-async function push(commit: string, branch: string, { git, note, wait }: Services): Promise<void> {
+async function push(
+  commit: string,
+  branch: string,
+  { git, note, wait }: Services,
+  expected?: string
+): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     try {
-      git.push(commit, branch);
+      git.push(commit, branch, expected);
       return;
     } catch (error) {
       if (attempt === PUSH_ATTEMPTS) throw error;
@@ -68,9 +81,33 @@ async function openAndLook(
   }
 }
 
+/** Why the commits after `from`, or the text of the pull request, must not go to GitHub. */
+function refuseCommits(
+  commit: string,
+  from: { readonly commit: string; readonly branch: string },
+  pullText: readonly string[],
+  { start }: Run,
+  config: ProjectConfig,
+  git: Git
+): string | null {
+  if (!git.isAncestor(start, 'HEAD') || !git.isAncestor(from.commit, commit)) {
+    return `The commits do not start at the commit of \`${from.branch}\` that the run began with.`;
+  }
+  const text = [git.commitMessages(from.commit, commit), ...pullText].join('\n');
+  return refuseChange({ paths: git.changedPaths(from.commit, commit), text }, config);
+}
+
+/** Counts all lines that the pull request adds, also the ones of earlier runs. */
+function refuseSize(commit: string, run: Run, config: ProjectConfig, git: Git): string | null {
+  const added = addedLines(git.output(sizeArgs(`${run.start}...${commit}`, config)));
+  return isTooLarge(added, config)
+    ? `The change adds ${added} lines, and a pull request of the factory must add fewer than ${config.limits.addedLines}. Tests count, and deleted lines and generated files do not.`
+    : null;
+}
+
 async function openPull(
   issue: Issue,
-  agentTitle: string | null,
+  { title: agentTitle }: Ready,
   run: Run,
   config: ProjectConfig,
   services: Services
@@ -81,23 +118,20 @@ async function openPull(
   if (!existsSync(bundle))
     return failed('The worker reported the task ready, but the run has no commits of it.');
   const commit = git.fetchBundle(bundle);
-  if (!git.isAncestor(start, 'HEAD') || !git.isAncestor(start, commit)) {
-    return failed(`The commits do not start at the commit of \`${base}\` that the run began with.`);
-  }
 
   const agentBody = read(run, 'pr-body.md');
   const title = chooseTitle(issue.title, agentTitle);
   const body = composeBody(agentBody, issue.number, run.url);
-  const text = [git.commitMessages(start, commit), title, body].join('\n');
-  const refused = refuseChange({ paths: git.changedPaths(start, commit), text }, config);
+  const from = { commit: start, branch: base };
+  const refused = refuseCommits(commit, from, [title, body], run, config, git);
   if (refused !== null) return failed(refused);
 
   await push(commit, branch, services);
   const place = `The work is on the branch [\`${branch}\`](${run.repoUrl}/tree/${branch}).`;
 
-  const added = addedLines(git.output(sizeArgs(`${start}...${commit}`, config)));
-  if (isTooLarge(added, config)) {
-    const reason = `The change adds ${added} lines, and a pull request of the factory must add fewer than ${config.limits.addedLines}. Tests count, and deleted lines and generated files do not. ${place} In a comment, say which part I must do first.`;
+  const tooLarge = refuseSize(commit, run, config, git);
+  if (tooLarge !== null) {
+    const reason = `${tooLarge} ${place} In a comment, say which part I must do first.`;
     return { status: 'failed', reason, agentText: agentBody };
   }
 
@@ -123,6 +157,57 @@ async function openPull(
   };
 }
 
+const refuse = (reason: string): Outcome => failed(`${reason} I pushed nothing. ${KEPT}`);
+
+/** Puts the commits of a fix round on the branch of its pull request. */
+async function updatePull(
+  pull: Issue,
+  { title: agentTitle, answers }: Ready,
+  run: Run,
+  config: ProjectConfig,
+  services: Services
+): Promise<Outcome> {
+  const { git, github } = services;
+  const { pullHead } = run;
+  if (pullHead === null) {
+    return refuse('The work job did not say at which commit of the pull request it began.');
+  }
+  const details = github.readPull(pull.number);
+  const { branch } = details;
+  const heldPull = refuseFix(pull, details, config);
+  if (heldPull !== null) return refuse(`This pull request ${heldPull}.`);
+  const issue = github.readIssue(issueOfBranch(branch) ?? 0);
+  const heldIssue = refuseTask(issue, config);
+  if (heldIssue !== null) return refuse(`The issue #${issue.number} ${heldIssue}.`);
+
+  const bundle = join(run.folder, 'work.bundle');
+  const commit = existsSync(bundle) ? git.fetchBundle(bundle) : pullHead;
+  const hasCommits = commit !== pullHead;
+
+  // Only what the agent changes, so the words of a person stay as they are.
+  const title = chooseTitle(pull.title, agentTitle);
+  const agentBody = read(run, 'pr-body.md')?.trim();
+  const edit: PullEdit = {
+    ...(title === pull.title ? {} : { title }),
+    ...(agentBody
+      ? { body: composeBody(agentBody, issue.number, run.url, 'wrote this text') }
+      : {}),
+  };
+  const texts = Object.values(edit);
+  const refused =
+    refuseCommits(commit, { commit: pullHead, branch }, texts, run, config, git) ??
+    (hasCommits ? refuseSize(commit, run, config, git) : null);
+  if (refused !== null) return refuse(refused);
+
+  if (hasCommits) await push(commit, branch, services, pullHead);
+  if (texts.length > 0) github.editPull(pull.number, edit);
+  const pushed = hasCommits
+    ? `I pushed [\`${commit.slice(0, 7)}\`](${run.repoUrl}/commit/${commit}) to this pull request.`
+    : 'I pushed nothing, because the agent made no commit.';
+  const done = texts.length > 0 ? `${pushed} I corrected its title or its text.` : pushed;
+  return { status: 'fixed', done, answers };
+}
+
 async function settle(
   result: AgentResult | null,
   issue: Issue,
@@ -137,16 +222,21 @@ async function settle(
   }
   if (result.status !== 'ready') return result;
   try {
-    return await openPull(issue, result.title, run, config, services);
+    const finish = issue.isPullRequest ? updatePull : openPull;
+    return await finish(issue, result, run, config, services);
   } catch (error) {
     services.note(`The publish step stopped: ${(error as Error).message}`);
-    return failed(
-      `The work was ready, but the factory could not open the pull request. When the push worked, the work is on the branch \`${run.branch}\`. ${KEPT}`
-    );
+    const state = issue.isPullRequest
+      ? 'the factory could not finish. A push fails when the branch moved while the agent worked. When the push worked, the commits are on the branch of this pull request.'
+      : `the factory could not open the pull request. When the push worked, the work is on the branch \`${run.branch}\`.`;
+    return failed(`The work was ready, but ${state} ${KEPT}`);
   }
 }
 
-/** Turns the files of the work job into a pull request, or into a comment on the issue. */
+/**
+ * Turns the files of the work job into a pull request, or into a comment on the
+ * issue. A fix round changes the pull request that is open, and comments there.
+ */
 export async function publish(run: Run, config: ProjectConfig, services: Services): Promise<void> {
   const { github, note } = services;
   const issue = github.readIssue(run.issue);
@@ -155,8 +245,10 @@ export async function publish(run: Run, config: ProjectConfig, services: Service
     return;
   }
   const outcome = await settle(parseResult(read(run, 'result.json')), issue, run, config, services);
-  const { label, comment } = reportOutcome(outcome, config.maintainers[0] ?? '', run.url);
-  github.setOutcome(issue, label);
+  const place = issue.isPullRequest ? 'pull request' : 'issue';
+  const { label, comment } = reportOutcome(outcome, config.maintainers[0] ?? '', run.url, place);
+  // The labels say where an issue is, and a fix round does not change that.
+  if (!issue.isPullRequest) github.setOutcome(issue, label);
   if (comment !== null) github.comment(issue.number, comment);
   note(
     `Finished #${issue.number}: ${outcome.status === 'pr_opened' ? `opened #${outcome.pr}` : outcome.status}.`

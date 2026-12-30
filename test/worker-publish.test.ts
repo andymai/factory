@@ -45,11 +45,10 @@ describe('the publish job', () => {
   });
 
   it('takes no name of a branch from the job of the agent', () => {
-    expect(
-      JSON.stringify(publish)
-        .match(/needs\.work\.[\w.]+/g)
-        ?.toSorted()
-    ).toEqual([
+    const taken = JSON.stringify(publish).match(/needs\.work\.[\w.]+/g) ?? [];
+    // A person adds this one to the workflow. It is a commit, from a step before the agent.
+    const others = taken.filter((name) => name !== 'needs.work.outputs.pull_head');
+    expect(others.toSorted()).toEqual([
       'needs.work.outputs.accepted',
       'needs.work.outputs.artifact',
       'needs.work.outputs.attempt',

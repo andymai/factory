@@ -16,7 +16,8 @@ export interface Git {
   readonly changedPaths: (from: string, to: string) => string[];
   readonly commitMessages: (from: string, to: string) => string;
   readonly output: (args: readonly string[]) => string;
-  readonly push: (commit: string, branch: string) => void;
+  /** With `expected`, the push fails when the branch is no longer at that commit. */
+  readonly push: (commit: string, branch: string, expected?: string) => void;
 }
 
 export function openGit(cwd: string): Git {
@@ -37,7 +38,7 @@ export function openGit(cwd: string): Git {
     },
     commitMessages: (from, to) => output(['log', '--format=%B', `${from}..${to}`]),
     // The token of the App comes from the environment, so no file holds it.
-    push: (commit, branch) => {
+    push: (commit, branch, expected) => {
       output([
         '-c',
         'credential.helper=',
@@ -45,6 +46,7 @@ export function openGit(cwd: string): Git {
         'credential.helper=!gh auth git-credential',
         'push',
         '--quiet',
+        ...(expected === undefined ? [] : [`--force-with-lease=refs/heads/${branch}:${expected}`]),
         'origin',
         `${commit}:refs/heads/${branch}`,
       ]);

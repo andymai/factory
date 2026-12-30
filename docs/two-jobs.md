@@ -6,6 +6,8 @@
 
 **How.** The work job puts the commits into a [git bundle](https://git-scm.com/docs/git-bundle), which is one file with commits and no settings or hooks. The publish job downloads it, reads the commits, and does not run anything from them. It makes the name of the branch from the issue, the run and the attempt, so the agent cannot choose where the push goes.
 
+A fix round pushes to the branch of its pull request. The publish job asks GitHub for this branch, and refuses a name that the factory did not give. A step before the agent notes the last commit of the branch. The push works only when the branch is still at this commit.
+
 **What it costs.** Each run needs a second runner, which checks out the project again. A failure between the two jobs also needs its own message on the issue.
 
 **What I did not choose.** One job is simpler, with the token only in its last step. That protects the token in the settings, but not on a runner where the agent worked before.

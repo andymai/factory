@@ -47,15 +47,16 @@ export function prepareFix(
   const nothing =
     'has no open review comment, no required check that failed and no comment to read';
   stopFor(brief === null ? nothing : null, pull);
-  return prepareRun(brief ?? '', project, start);
+  return prepareRun(brief ?? '', project, start, details.head);
 }
 
-function prepareRun(brief: string, project: Project, start: Start): Preparation {
+function prepareRun(brief: string, project: Project, start: Start, pullHead = ''): Preparation {
   const { config, notes } = project;
   return {
     files: { 'brief.md': brief, 'notes.md': `${notes}\n` },
     outputs: {
       branch: start.branch,
+      pull_head: pullHead,
       node: config.node ?? '',
       setup: config.setup.join('\n'),
       prompt: workerPrompt(start.template, project, start.base),

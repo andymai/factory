@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { aConfig, anIssue } from '../test/fixtures.ts';
 import { aFolder, aRepo, commitFiles, git } from '../test/repo.ts';
 import { openGit, type Git } from './git.ts';
-import type { NewPull } from './github.ts';
+import type { PullDetails } from './fix.ts';
+import type { NewPull, PullEdit } from './github.ts';
 import type { Issue } from './issue.ts';
 import { publish } from './publish.ts';
 
 const BRANCH = 'factory/issue-5-1';
+const PULL_BRANCH = 'factory/issue-5-77-1';
 const READY = { 'result.json': '{"status":"ready"}', 'pr-body.md': 'Part 1 is the store.\n' };
 const config = aConfig({ refusedText: ['[deploy]'], holdLabels: ['needs-design'] });
 
@@ -25,7 +27,26 @@ interface Scene {
   readonly tokenFault?: string;
   /** How many times the token does not work. */
   readonly faults?: number;
+  /** What is different in a fix round. Its pull request adds 300 lines. */
+  readonly fix?: {
+    readonly details?: Partial<PullDetails>;
+    readonly hasHead?: boolean;
+    /** What happens to the branch in the origin while the agent works. */
+    readonly meanwhile?: (origin: string, agent: string) => void;
+  };
 }
+
+/** Adds a commit to the branch of the pull request. */
+function addCommit(origin: string, files: Readonly<Record<string, number>>): void {
+  git(origin, 'switch', '--quiet', PULL_BRANCH);
+  commitFiles(origin, files);
+  git(origin, 'switch', '--quiet', 'main');
+}
+
+const dropCommit = (origin: string) =>
+  void git(origin, 'branch', '--force', PULL_BRANCH, `${PULL_BRANCH}~1`);
+const pushOfAgent = (origin: string, agent: string) =>
+  void git(origin, 'fetch', '--quiet', agent, `HEAD:${PULL_BRANCH}`);
 
 const TOO_LARGE: Scene = { work: (cwd) => commitFiles(cwd, { 'src/a.ts': 400 }) };
 
@@ -38,8 +59,16 @@ async function run({
   failedPushes = 0,
   tokenFault,
   faults = Infinity,
+  fix,
 }: Scene) {
   const origin = aRepo(['readme.md', '.github/ci.yml']);
+  if (fix) {
+    git(origin, 'branch', PULL_BRANCH);
+    addCommit(origin, { 'src/old.ts': 300 });
+    commitFiles(origin, { '.github/ci.yml': 2, 'src/new.ts': 200 });
+  }
+  const tip = () => git(origin, 'rev-parse', fix ? PULL_BRANCH : 'main').trim();
+  const head = tip();
   const [agent, clean, folder] = ['agent', 'clean', 'files'].map((name) =>
     mkdtempSync(join(aFolder(), name))
   ) as [string, string, string];
@@ -47,19 +76,21 @@ async function run({
   const start = git(agent, 'rev-parse', 'HEAD').trim();
   for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, name), text);
   if (work !== null) {
-    git(agent, 'switch', '--quiet', '--create', BRANCH);
+    git(agent, 'switch', '--quiet', '--create', BRANCH, head);
     work(agent);
     git(agent, 'bundle', 'create', '--quiet', join(folder, 'work.bundle'), `${start}..HEAD`);
   }
+  const commit = git(agent, 'rev-parse', 'HEAD').trim();
+  fix?.meanwhile?.(origin, agent);
 
   const real = openGit(clean);
   let pushes = 0;
   const flaky: Git = {
     ...real,
-    push: (commit, branch) => {
+    push: (...args) => {
       pushes += 1;
       if (pushes <= failedPushes) throw new Error('git failed with status 1.');
-      real.push(commit, branch);
+      real.push(...args);
     },
   };
   const versions = [anIssue(issue), anIssue({ ...issue, ...later })] as const;
@@ -70,12 +101,14 @@ async function run({
   const labels: string[] = [];
   const comments: string[] = [];
   const notes: string[] = [];
+  const edits: PullEdit[] = [];
   await publish(
     {
       issue: 5,
       folder,
       branch: BRANCH,
       start,
+      pullHead: fix && fix.hasHead !== false ? head : null,
       base: 'main',
       workResult: 'failure',
       url: 'https://run',
@@ -91,6 +124,16 @@ async function run({
           personAsAuthor && tokenFault !== undefined && opens++ < faults
             ? { tokenFault }
             : pulls.push(pull),
+        readPull: () => ({
+          branch: PULL_BRANCH,
+          head: tip(),
+          isFork: false,
+          reviews: [],
+          reviewComments: [],
+          failedChecks: [],
+          ...fix?.details,
+        }),
+        editPull: (_pull, edit) => void edits.push(edit),
       },
       git: flaky,
       note: (line) => void notes.push(line),
@@ -98,7 +141,9 @@ async function run({
     }
   );
   const isPushed = git(origin, 'branch', '--list', BRANCH) !== '';
-  return { pulls, labels, comment: comments.join('\n'), isPushed, pushes, notes, opens, waits };
+  const comment = comments.join('\n');
+  const seen = { pulls, labels, comment, notes, waits, edits };
+  return { ...seen, isPushed, pushes, opens, commit, tip: tip() };
 }
 
 describe('publish', () => {
@@ -177,7 +222,6 @@ describe('publish', () => {
       { issue: { labels: ['needs-design'] } },
     ],
     ['has an issue that a person took', 'is assigned to ann', { issue: { assignees: ['ann'] } }],
-    ['is for a pull request', 'is a pull request', { issue: { isPullRequest: true } }],
     ['has an issue that is closed', 'is closed', { issue: { isOpen: false } }],
     [
       'has an issue that gets a hold label at the last moment',
@@ -265,5 +309,109 @@ describe('publish', () => {
   it('writes nothing on the issue of a stranger', async () => {
     const { pulls, labels, comment } = await run({ issue: { author: 'stranger' } });
     expect({ pulls, labels, comment }).toEqual({ pulls: [], labels: [], comment: '' });
+  });
+});
+
+describe('publish for a fix round', () => {
+  const PULL = { number: 7, title: 'fix(api): a and b', isPullRequest: true };
+  const answers = '**src/a.ts**\nIt ends now.\n\n**Test**\nIt is wrong.';
+  const result = (fields: object = {}) => ({
+    'result.json': JSON.stringify({ status: 'ready', answers, ...fields }),
+  });
+  const runFix = ({ issue, later, ...scene }: Scene) =>
+    run({
+      fix: {},
+      files: result(),
+      issue: { ...PULL, ...issue },
+      later: { number: 5, isPullRequest: false, ...later },
+      ...scene,
+    });
+
+  it('pushes to the branch of the pull request, and names the commit and each answer', async () => {
+    const { commit, tip, isPushed, pulls, edits, labels, comment } = await runFix({});
+    expect(tip).toBe(commit);
+    expect(isPushed).toBe(false);
+    expect([...pulls, ...edits, ...labels]).toEqual([]);
+    expect(comment).toBe(
+      `I pushed [\`${commit.slice(0, 7)}\`](https://github.com/o/r/commit/${commit}) to this pull request. The agent gives these answers:\n\n> **src/a.ts**\n> It ends now.\n> \n> **Test**\n> It is wrong.\n\nRun log: https://run`
+    );
+  });
+
+  it('gives the same comment when the first attempt of the job pushed the commit', async () => {
+    const { commit, tip, comment } = await runFix({ fix: { meanwhile: pushOfAgent } });
+    expect(tip).toBe(commit);
+    expect(comment).toContain('I pushed [');
+  });
+
+  const NOT_OURS = 'is not from a branch of the factory';
+
+  it.each<[string, string, Scene]>([
+    [
+      'got a commit from a person',
+      'the branch moved',
+      { fix: { meanwhile: (origin) => addCommit(origin, { 'src/person.ts': 1 }) } },
+    ],
+    ['lost a commit', 'the branch moved', { fix: { meanwhile: dropCommit } }],
+    ['is in a fork', NOT_OURS, { fix: { details: { isFork: true } } }],
+    ['is of a person', NOT_OURS, { fix: { details: { branch: 'mine' } } }],
+    ['has no known start', 'did not say at which commit', { fix: { hasHead: false } }],
+    ['has a pull request on hold', 'needs-design', { issue: { labels: ['needs-design'] } }],
+    ['has an issue on hold', 'needs-design', { later: { labels: ['needs-design'] } }],
+    [
+      'gets a refused file',
+      'The change edits `.github/ci.yml`',
+      { work: (cwd) => commitFiles(cwd, { '.github/ci.yml': 3 }) },
+    ],
+    ['gets a refused text', '`[deploy]`', { files: { ...result(), 'pr-body.md': '[Deploy]' } }],
+    [
+      'gets too large with the first commits',
+      'The change adds 400 lines',
+      { work: (cwd) => commitFiles(cwd, { 'src/a.ts': 100 }) },
+    ],
+    [
+      'loses a commit of the pull request',
+      `do not start at the commit of \`${PULL_BRANCH}\``,
+      {
+        work: (cwd) => {
+          git(cwd, 'reset', '--quiet', '--hard', 'HEAD~1');
+          commitFiles(cwd, { 'src/a.ts': 1 });
+        },
+      },
+    ],
+  ])('does not push the work when the branch %s', async (_name, reason, scene) => {
+    const { commit, tip, edits, labels, comment } = await runFix(scene);
+    expect(tip).not.toBe(commit);
+    expect({ edits, labels }).toEqual({ edits: [], labels: [] });
+    expect(comment).toContain('@ann I stopped this fix round.');
+    expect(comment).toContain(reason);
+    expect(comment).toContain('`factory-work` artifact');
+  });
+
+  it('pushes nothing and gives the answers when the agent makes no commit', async () => {
+    const { pushes, comment } = await runFix({ work: () => {} });
+    expect(pushes).toBe(0);
+    expect(comment).toContain('I pushed nothing, because the agent made no commit. The agent');
+    expect(comment).toContain('> It ends now.');
+  });
+
+  it.each([
+    [{ status: 'failed', reason: 'It needs a key.' }, '> It needs a key.'],
+    [{ status: 'blocked', question: 'Which one?' }, '> Which one?'],
+  ])('pushes nothing and gives the reason for the result %j', async (fields, reason) => {
+    const { pushes, comment } = await runFix({ files: result(fields) });
+    expect(pushes).toBe(0);
+    expect(comment).toContain(reason);
+    expect(comment).toContain('start the worker on this pull request again');
+  });
+
+  it.each<[string, Scene]>([
+    ['with a commit', {}],
+    ['without a commit', { work: () => {} }],
+  ])('corrects the title and the text of the pull request %s', async (_name, scene) => {
+    const files = { ...result({ title: 'fix(api): a' }), 'pr-body.md': 'Only a.\n' };
+    const { edits, comment } = await runFix({ ...scene, files });
+    const line = 'Closes #5. The factory worker wrote this text in [this run](https://run).';
+    expect(edits).toEqual([{ title: 'fix(api): a', body: `${line}\n\nOnly a.\n` }]);
+    expect(comment).toContain('I corrected its title or its text.');
   });
 });
