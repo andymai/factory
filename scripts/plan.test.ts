@@ -8,10 +8,16 @@ const COMPLETE: Found = {
   secrets: SECRETS,
   files: FILES,
   hasRunnerBranch: true,
-  rulesets: ['another', RULESET.name],
+  runnerRules: ['required_signatures', ...RULESET.rules.map(({ type }) => type)],
   enabled: 'true',
 };
-const NEW: Found = { secrets: [], files: [], hasRunnerBranch: false, rulesets: [], enabled: null };
+const NEW: Found = {
+  secrets: [],
+  files: [],
+  hasRunnerBranch: false,
+  runnerRules: [],
+  enabled: null,
+};
 const secretSteps = SECRETS.map((name) => ({ kind: 'secret', name }));
 
 describe('decide', () => {
@@ -38,17 +44,20 @@ describe('decide', () => {
   it.each([
     ['secret', { secrets: SECRETS.slice(1) }, { kind: 'secret', name: SECRETS[0] }],
     ['branch', { hasRunnerBranch: false }, { kind: 'branch' }],
-    ['ruleset', { rulesets: ['another'] }, { kind: 'ruleset' }],
+    ['ruleset', { runnerRules: ['deletion', 'non_fast_forward'] }, { kind: 'ruleset' }],
     ['variable', { enabled: null }, { kind: 'variable' }],
   ])('adds only the %s when the rest is there', (_name, change, step) => {
     expect(decide({ ...COMPLETE, ...change }).steps).toEqual([step]);
   });
 
-  it('does not turn on a factory that a person stopped', () => {
-    const { steps, notes } = decide({ ...COMPLETE, enabled: 'false' });
-    expect(steps).toEqual([]);
-    expect(notes).toEqual([expect.stringContaining('the factory is off')]);
-  });
+  it.each(['false', ''])(
+    'does not turn on a factory that a person stopped with "%s"',
+    (enabled) => {
+      const { steps, notes } = decide({ ...COMPLETE, enabled });
+      expect(steps).toEqual([]);
+      expect(notes).toEqual([expect.stringContaining('the factory is off')]);
+    }
+  );
 });
 
 describe('missingReferences', () => {

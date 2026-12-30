@@ -69,13 +69,18 @@ function setup(repo: string, isDry: boolean): void {
   const { viewerCanAdminister, defaultBranchRef, runner, ...files } = readRepository(repo);
   if (!viewerCanAdminister) throw new Error(`You need admin rights on ${repo}.`);
   if (defaultBranchRef === null) throw new Error(`${repo} has no commit yet.`);
-  const valueOfSwitch = `.variables[] | select(.name == "${SWITCH}") | .value`;
+  // As JSON, because an empty value would give no line.
+  const valueOfSwitch = `.variables[] | select(.name == "${SWITCH}") | .value | tojson`;
+  const [enabled] = list(`repos/${repo}/actions/variables`, valueOfSwitch);
   const { steps, notes } = decide({
     secrets: list(`repos/${repo}/actions/secrets`, '.secrets[].name'),
     files: FILES.filter((_, index) => files[`file${index}`] !== null),
     hasRunnerBranch: runner !== null,
-    rulesets: list(`repos/${repo}/rulesets`, '.[] | select(.enforcement == "active") | .name'),
-    enabled: list(`repos/${repo}/actions/variables`, valueOfSwitch)[0] ?? null,
+    runnerRules: list(
+      `repos/${repo}/rules/branches/${encodeURIComponent(RUNNER_BRANCH)}`,
+      '.[].type'
+    ),
+    enabled: enabled === undefined ? null : (JSON.parse(enabled) as string),
   });
 
   const missing = isDry ? [] : missingReferences(steps, process.env);

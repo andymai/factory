@@ -27,6 +27,7 @@ interface Project {
   readonly files: boolean;
   readonly rest: boolean;
   readonly admin?: boolean;
+  readonly enabled?: string;
 }
 const NEW: Project = { files: false, rest: false };
 const MERGED: Project = { files: true, rest: false };
@@ -34,7 +35,7 @@ const COMPLETE: Project = { files: true, rest: true };
 
 function setup(project: Project, args: string[] = [], env: object = REFERENCES) {
   const folder = aFolder();
-  const { files, rest, admin = true } = project;
+  const { files, rest, admin = true, enabled = 'true' } = project;
   const file = files ? { oid: '1' } : null;
   const repository = {
     viewerCanAdminister: admin,
@@ -45,8 +46,8 @@ function setup(project: Project, args: string[] = [], env: object = REFERENCES) 
   const answers = {
     graphql: { data: { repository } },
     secrets: { secrets: rest ? SECRETS.map((name) => ({ name })) : [] },
-    variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: 'true' }] : [] },
-    rulesets: [{ name: RULESET.name, enforcement: rest ? 'active' : 'disabled' }],
+    variables: { variables: rest ? [{ name: 'FACTORY_ENABLED', value: enabled }] : [] },
+    'factory%2Frunner': rest ? RULESET.rules : RULESET.rules.slice(1),
   };
   for (const [name, answer] of Object.entries(answers)) {
     writeFileSync(join(folder, name), JSON.stringify(answer));
@@ -88,6 +89,12 @@ describe('setup', () => {
   it('changes nothing in a complete project, and needs no reference for it', () => {
     const { status, output, changes } = setup(COMPLETE, [], {});
     expect(output).toBe('The project is complete.\nNothing changed.\n');
+    expect({ status, changes }).toEqual({ status: 0, changes: [] });
+  });
+
+  it('changes nothing when the variable is there without a value', () => {
+    const { status, output, changes } = setup({ ...COMPLETE, enabled: '' }, [], {});
+    expect(output).toBe('FACTORY_ENABLED is not true, so the factory is off.\nNothing changed.\n');
     expect({ status, changes }).toEqual({ status: 0, changes: [] });
   });
 

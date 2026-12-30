@@ -23,8 +23,8 @@ export interface Found {
   readonly secrets: readonly string[];
   readonly files: readonly string[];
   readonly hasRunnerBranch: boolean;
-  /** Only the active ones, because another one does not protect the branch. */
-  readonly rulesets: readonly string[];
+  /** The types of the active rules for the runner branch, from all rulesets. */
+  readonly runnerRules: readonly string[];
   /** The value of the variable, or null when it is not there. */
   readonly enabled: string | null;
 }
@@ -56,7 +56,9 @@ export function decide(found: Found): Plan {
     return { steps, notes };
   }
   if (!found.hasRunnerBranch) steps.push({ kind: 'branch' });
-  if (!found.rulesets.includes(RULESET.name)) steps.push({ kind: 'ruleset' });
+  if (!RULESET.rules.every(({ type }) => found.runnerRules.includes(type))) {
+    steps.push({ kind: 'ruleset' });
+  }
   // The last step, because the worker can start after it.
   if (found.enabled === null) steps.push({ kind: 'variable' });
   // A person stops the factory with another value, so it stays.
