@@ -1,0 +1,33 @@
+README.md
+  s_01efaecd3158e0::t_b0497367860f7b 5-7,10-137
+docs/runner-branch.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-11
+docs/safety.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-40
+docs/two-jobs.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-11
+docs/project-files.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-64
+docs/reusable-workflows.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-13
+docs/size-limit.md
+  s_01efaecd3158e0::t_b0497367860f7b 1-19
+docs/flow.svg
+  s_01efaecd3158e0::t_b0497367860f7b 1-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f17c913abf6187aa37712b0c0acb9f631eb87a0f",
+  "prompts": {},
+  "sessions": {
+    "s_01efaecd3158e0": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "347d4b3d-4557-42b0-a4f4-8e88f2129fff",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
